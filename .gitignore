@@ -50,3 +50,6 @@ Thumbs.db
 
 # Sensitive information (API key)
 .env
+
+# Used for inital local checks
+test_drawing.png
