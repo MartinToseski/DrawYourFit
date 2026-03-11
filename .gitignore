@@ -48,3 +48,5 @@ Thumbs.db
 *.mov
 *.wmv
 
+# Sensitive information (API key)
+.env
