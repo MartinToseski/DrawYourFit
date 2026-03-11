@@ -51,5 +51,6 @@ Thumbs.db
 # Sensitive information (API key)
 .env
 
-# Used for inital local checks
+# Used for inital local checks/testing
 test_drawing.png
+backend_api/run_tests.py
