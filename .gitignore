@@ -21,7 +21,6 @@ dist/
 
 # Maven
 target/
-dist/
 
 # JetBrains IDE
 .idea/
@@ -47,10 +46,6 @@ Thumbs.db
 *.flv
 *.mov
 *.wmv
-
-# Used for inital local checks/testing
-test_drawing.png
-backend_api/run_tests.py
 
 # Python virtual environments
 .venv/
