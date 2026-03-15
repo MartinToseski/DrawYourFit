@@ -48,8 +48,30 @@ Thumbs.db
 *.mov
 *.wmv
 
-# Sensitive information (API key)
+# Used for inital local checks/testing
+test_drawing.png
+backend_api/run_tests.py
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment files
 .env
+
+# VS Code
+.vscode/
+
+# Python packaging
+*.egg-info/
+build/
 
 # Used for inital local checks/testing
 test_drawing.png
