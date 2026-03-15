@@ -48,3 +48,25 @@ Thumbs.db
 *.mov
 *.wmv
 
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment files
+.env
+
+# VS Code
+.vscode/
+
+# Python packaging
+*.egg-info/
+build/
+
