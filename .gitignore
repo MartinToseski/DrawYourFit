@@ -21,7 +21,6 @@ dist/
 
 # Maven
 target/
-dist/
 
 # JetBrains IDE
 .idea/
@@ -48,7 +47,6 @@ Thumbs.db
 *.mov
 *.wmv
 
-
 # Python virtual environments
 .venv/
 venv/
@@ -70,3 +68,6 @@ __pycache__/
 *.egg-info/
 build/
 
+# Used for inital local checks/testing
+test_drawing.png
+backend/backend_api/run_tests.py
