@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 type Size = 'XS' | 'S' | 'M' | 'L' | 'XL'
-type SortDirection = 'asc' | 'desc'
+type SortOption = 'likeness-desc' | 'brand-asc' | 'brand-desc' | 'price-asc' | 'price-desc'
 
 type ResultItem = {
   id: number
   name: string
   price: number
+  likeness: number
   size: Size
   colour: string
   brand: string
@@ -19,6 +20,29 @@ type ResultItem = {
 
 const PAGE_SIZE = 6
 const MAX_RESULTS = 30
+
+const sortOptions: Array<{ value: SortOption; label: string }> = [
+  {
+    value: 'likeness-desc',
+    label: 'Likeness high to low',
+  },
+  {
+    value: 'brand-asc',
+    label: 'Brand A to Z',
+  },
+  {
+    value: 'brand-desc',
+    label: 'Brand Z to A',
+  },
+  {
+    value: 'price-asc',
+    label: 'Price low to high',
+  },
+  {
+    value: 'price-desc',
+    label: 'Price high to low',
+  },
+]
 
 const allItems: ResultItem[] = Array.from({ length: 34 }, (_, index) => {
   const itemIndex = index + 1
@@ -36,6 +60,7 @@ const allItems: ResultItem[] = Array.from({ length: 34 }, (_, index) => {
     id: itemIndex,
     name: `${brand} Essential ${material} Top ${itemIndex}`,
     price: 24 + (index % 10) * 5,
+    likeness: 98 - (index % MAX_RESULTS),
     size,
     colour,
     brand,
@@ -52,13 +77,31 @@ const allItems: ResultItem[] = Array.from({ length: 34 }, (_, index) => {
 
 function ResultPage() {
   const [sizeFilter, setSizeFilter] = useState<string>('All')
-  const [minPrice, setMinPrice] = useState<number>(0)
-  const [maxPrice, setMaxPrice] = useState<number>(999)
+  const [minPriceInput, setMinPriceInput] = useState<string>('0')
+  const [maxPriceInput, setMaxPriceInput] = useState<string>('999')
   const [colourFilter, setColourFilter] = useState<string>('All')
   const [brandFilter, setBrandFilter] = useState<string>('All')
   const [materialFilter, setMaterialFilter] = useState<string>('All')
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
+  const [sortOption, setSortOption] = useState<SortOption>('likeness-desc')
   const [currentPage, setCurrentPage] = useState(1)
+
+  const minPrice = useMemo(() => {
+    if (minPriceInput.trim() === '') {
+      return 0
+    }
+
+    const parsed = Number(minPriceInput)
+    return Number.isFinite(parsed) ? parsed : 0
+  }, [minPriceInput])
+
+  const maxPrice = useMemo(() => {
+    if (maxPriceInput.trim() === '') {
+      return Number.POSITIVE_INFINITY
+    }
+
+    const parsed = Number(maxPriceInput)
+    return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY
+  }, [maxPriceInput])
 
   const topResults = useMemo(() => allItems.slice(0, MAX_RESULTS), [])
 
@@ -84,9 +127,23 @@ function ResultPage() {
     })
 
     const sorted = [...filtered].sort((a, b) => {
-      const comparison = a.price - b.price
+      if (sortOption === 'likeness-desc') {
+        return b.likeness - a.likeness
+      }
 
-      return sortDirection === 'asc' ? comparison : -comparison
+      if (sortOption === 'brand-asc') {
+        return a.brand.localeCompare(b.brand)
+      }
+
+      if (sortOption === 'price-asc') {
+        return a.price - b.price
+      }
+
+      if (sortOption === 'price-desc') {
+        return b.price - a.price
+      }
+
+      return b.brand.localeCompare(a.brand)
     })
 
     return sorted
@@ -98,12 +155,12 @@ function ResultPage() {
     colourFilter,
     brandFilter,
     materialFilter,
-    sortDirection,
+    sortOption,
   ])
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [sizeFilter, minPrice, maxPrice, colourFilter, brandFilter, materialFilter, sortDirection])
+  }, [sizeFilter, minPrice, maxPrice, colourFilter, brandFilter, materialFilter, sortOption])
 
   const totalPages = Math.max(1, Math.ceil(filteredAndSortedResults.length / PAGE_SIZE))
 
@@ -114,15 +171,7 @@ function ResultPage() {
   }, [filteredAndSortedResults, currentPage])
 
   return (
-    <main className="page">
-      <section className="result-shell">
-        <h2>Your best fit is ready</h2>
-        <p>
-          Showing up to 30 matched items with filters, sorting, and pagination by 6 results
-          per page.
-        </p>
-      </section>
-
+    <main className="page result-page">
       <section className="result-layout" aria-label="Sketch and recommendation results">
         <aside className="sketch-panel" aria-label="Your sketch preview">
           <h3>Your sketch</h3>
@@ -154,20 +203,20 @@ function ResultPage() {
             <label>
               Min price
               <input
-                type="number"
-                min={0}
-                value={minPrice}
-                onChange={(event) => setMinPrice(Number(event.target.value) || 0)}
+                type="text"
+                inputMode="numeric"
+                value={minPriceInput}
+                onChange={(event) => setMinPriceInput(event.target.value.replace(/[^\d]/g, ''))}
               />
             </label>
 
             <label>
               Max price
               <input
-                type="number"
-                min={0}
-                value={maxPrice}
-                onChange={(event) => setMaxPrice(Number(event.target.value) || 0)}
+                type="text"
+                inputMode="numeric"
+                value={maxPriceInput}
+                onChange={(event) => setMaxPriceInput(event.target.value.replace(/[^\d]/g, ''))}
               />
             </label>
 
@@ -211,13 +260,16 @@ function ResultPage() {
             </label>
 
             <label>
-              Sort price
+              Sort
               <select
-                value={sortDirection}
-                onChange={(event) => setSortDirection(event.target.value as SortDirection)}
+                value={sortOption}
+                onChange={(event) => setSortOption(event.target.value as SortOption)}
               >
-                <option value="asc">Ascending</option>
-                <option value="desc">Descending</option>
+                {sortOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
@@ -235,6 +287,7 @@ function ResultPage() {
                   <img src={item.imageUrl} alt={item.name} loading="lazy" />
                   <div className="result-info">
                     <h4>{item.name}</h4>
+                    <p>Likeness: {item.likeness}%</p>
                     <p>${item.price}</p>
                     <p>Available colours: {item.availableColours.join(', ')}</p>
                   </div>

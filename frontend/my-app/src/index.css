@@ -308,12 +308,12 @@ a {
 }
 
 .result-shell {
-  padding: 30px;
+  padding: 18px 24px;
 }
 
 .result-shell h2 {
-  margin: 0 0 10px;
-  font-size: 32px;
+  margin: 0;
+  font-size: clamp(24px, 2.8vw, 30px);
 }
 
 .result-shell p {
@@ -367,8 +367,8 @@ a {
 .result-layout {
   display: grid;
   grid-template-columns: minmax(250px, 0.7fr) minmax(0, 1.3fr);
-  gap: 20px;
-  align-items: start;
+  gap: 16px;
+  align-items: stretch;
 }
 
 .sketch-panel,
@@ -381,6 +381,7 @@ a {
 
 .sketch-panel {
   padding: 16px;
+  min-height: 0;
 }
 
 .sketch-panel h3 {
@@ -389,7 +390,7 @@ a {
 }
 
 .sketch-frame {
-  min-height: 440px;
+  min-height: 300px;
   border-radius: 12px;
   border: 1px dashed #b7c4cd;
   background: #fcfcfc;
@@ -399,17 +400,21 @@ a {
 
 .catalog-panel {
   padding: 16px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .catalog-summary {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .result-controls {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: 8px;
+  margin-bottom: 10px;
+  align-items: end;
 }
 
 .result-controls label {
@@ -439,8 +444,12 @@ a {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 190px));
+  justify-content: start;
+  align-content: start;
+  gap: 10px;
+  flex: 1;
+  overflow: auto;
 }
 
 .result-grid-item {
@@ -485,17 +494,106 @@ a {
 }
 
 .pagination {
-  margin-top: 14px;
+  margin-top: 10px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.pagination button {
+.result-page button {
+  appearance: none;
+  -webkit-appearance: none;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #f4f8fa;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.2;
   padding: 8px 10px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.result-page button::-moz-focus-inner {
+  border: 0;
+  padding: 0;
+}
+
+.result-page button:hover {
+  background: #e9f0f4;
+  border-color: #aebbc3;
+}
+
+.result-page button:active {
+  background: #dde8ee;
+}
+
+.result-page button:focus-visible {
+  outline: 2px solid #8aaebf;
+  outline-offset: 1px;
+}
+
+.result-page button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pagination button {
+  min-width: 38px;
+}
+
+.pagination button.active {
+  background: #d7e4ec;
+  border-color: #8aaebf;
+  font-weight: 600;
+}
+
+.result-page {
+  margin: 8px auto;
+  gap: 10px;
+  min-height: 0;
+  height: calc(100vh - 165px);
+  overflow: hidden;
+}
+
+.result-page .result-layout {
+  min-height: 0;
+  flex: 1;
+  align-items: start;
+}
+
+.result-page .result-shell {
+  padding: 12px 16px;
+}
+
+.result-page .result-shell h2 {
+  font-size: clamp(20px, 2.3vw, 26px);
+}
+
+.result-page .page-actions {
+  margin-top: 0;
+}
+
+@media (max-width: 900px) {
+  .result-page {
+    height: auto;
+    margin: 16px auto;
+    overflow: visible;
+  }
+
+  .result-page .result-layout {
+    flex: none;
+  }
+
+  .sketch-frame {
+    min-height: 220px;
+  }
+
+  .result-grid {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    overflow: visible;
+  }
 }
 
 .pagination button.active {
