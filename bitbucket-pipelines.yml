@@ -1,0 +1,28 @@
+image: python:3.11 
+
+definitions:
+  caches:
+    poetry: /root/.cache/pypoetry
+    venv: backend/.venv
+
+pipelines:
+  # runs backend tests on pull requests to main 
+  pull-requests:
+    'main': 
+      - step:
+          name: Run Backend Tests
+          condition:
+            changesets:
+              includePaths:
+                - "backend/**" # only run if file changes in the backend folder
+          script:
+            - cd backend
+            - export POETRY_VIRTUALENVS_IN_PROJECT=true
+            - pip install poetry
+            - poetry config cache-dir /root/.cache/pypoetry
+            - poetry install
+            - poetry run pytest 
+          caches:
+            - pip
+            - poetry
+            - venv
