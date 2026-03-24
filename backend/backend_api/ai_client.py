@@ -1,5 +1,5 @@
 import base64
-from config import API_KEY, MODEL_NAME
+from backend_api.api_config import API_KEY, MODEL_NAME
 import google.genai as genai
 from google.genai import types
 
