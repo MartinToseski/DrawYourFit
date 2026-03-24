@@ -71,3 +71,4 @@ build/
 # Used for inital local checks/testing
 test_drawing.png
 backend/backend_api/run_tests.py
+encoded-20260324185329.txt

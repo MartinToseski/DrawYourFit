@@ -1,8 +1,8 @@
 import json
 import logging
-from models import SearchResponse
-from config import MAX_RESULTS
-from url_validator import check_url
+from backend_api.models import SearchResponse
+from backend_api.api_config import MAX_RESULTS
+from backend_api.url_validator import check_url
 
 
 logger = logging.getLogger(__name__)
