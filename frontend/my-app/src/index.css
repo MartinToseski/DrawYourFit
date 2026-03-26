@@ -508,6 +508,28 @@ a {
   gap: 8px;
 }
 
+.result-page button,
+.result-page input,
+.result-page select {
+  font: inherit;
+  color: inherit;
+}
+
+.result-page button,
+.result-page button[type='button'],
+.result-page button[type='submit'],
+.result-page button[type='reset'] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  background-image: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow: none;
+  margin: 0;
+}
+
 .result-page button {
   display: inline-flex;
   align-items: center;
