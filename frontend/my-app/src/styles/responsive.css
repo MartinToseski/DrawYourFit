@@ -1,0 +1,23 @@
+@media (max-width: 900px) {
+  .topbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .content-grid,
+  .editor-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .preview-card {
+    min-height: 380px;
+  }
+
+  .page-actions {
+    flex-direction: column;
+  }
+
+  .button {
+    text-align: center;
+  }
+}
