@@ -1,3 +1,12 @@
+@import './styles/tokens.css';
+@import './styles/base.css';
+@import './styles/shell.css';
+@import './styles/common.css';
+@import './styles/home.css';
+@import './styles/edit.css';
+@import './styles/result.css';
+@import './styles/responsive.css';
+
 :root {
   --bg-main: #d5dde0;
   --bg-surface: #f3f3f3;
@@ -212,7 +221,7 @@ a {
 .template-item {
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #ffffff;
+  background: #f8f8f8;
   padding: 12px 8px;
   display: grid;
   justify-items: center;
@@ -249,7 +258,7 @@ a {
 
 .canvas {
   width: 100%;
-  min-height: 800px;
+  min-height: 400px;
   border-radius: 12px;
   border: 1px dashed #b7c4cd;
   background: #fcfcfc;

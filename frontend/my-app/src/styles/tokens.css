@@ -1,0 +1,12 @@
+:root {
+  --bg-main: #d5dde0;
+  --bg-surface: #f3f3f3;
+  --bg-card: #ececec;
+  --bg-cta: #9ebfd0;
+  --text-main: #252126;
+  --text-soft: #5f6670;
+  --line: #c9d2d8;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
+  --shadow-soft: 0 8px 30px rgba(36, 41, 45, 0.08);
+}
