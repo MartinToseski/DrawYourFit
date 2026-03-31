@@ -212,7 +212,7 @@ a {
 .template-item {
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #f8f8f8;
+  background: #ffffff;
   padding: 12px 8px;
   display: grid;
   justify-items: center;
@@ -249,7 +249,7 @@ a {
 
 .canvas {
   width: 100%;
-  min-height: 400px;
+  min-height: 800px;
   border-radius: 12px;
   border: 1px dashed #b7c4cd;
   background: #fcfcfc;
