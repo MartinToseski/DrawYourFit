@@ -25,6 +25,19 @@ interface PasteItem {
   h: number
 }
 
+/** Live, interactive pasted image on the overlay layer */
+interface PastedImageObj {
+  id: string
+  src: string
+  /** position & size in canvas-pixel space */
+  x: number
+  y: number
+  w: number
+  h: number
+  rotation: number   // degrees
+  selected: boolean
+}
+
 type HistoryItem = Stroke | PasteItem
 
 // ***************************************************
@@ -84,7 +97,7 @@ const templates = [
   },
 ]
 
-const BRUSH_SIZES = [3, 6, 12, 20]
+const BRUSH_SIZES = [3, 6, 12]
 
 const PRESET_COLORS = [
   '#000000', '#ffffff', '#e42727', '#ff8c00',
@@ -276,6 +289,25 @@ function EditPage() {
   const [toast, setToast] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+    // Pasted images live as interactive overlay objects until submit
+  const [pastedImages, setPastedImages] = useState<PastedImageObj[]>([])
+  const overlayRef = useRef<HTMLDivElement>(null)
+
+  // Drag/resize/rotate interaction state
+  const interactRef = useRef<{
+    mode: 'drag' | 'resize' | 'rotate'
+    id: string
+    startX: number
+    startY: number
+    origX: number
+    origY: number
+    origW: number
+    origH: number
+    origR: number
+    cx: number   // centre of image in client px at gesture start
+    cy: number
+  } | null>(null)
+
   const activeTemplate = useMemo(
     () => templates.find((item) => item.id === selectedTemplateId) ?? null,
     [selectedTemplateId],
@@ -308,12 +340,14 @@ function EditPage() {
     const canvas = canvasRef.current
     const ctx = getCtx()
     if (!canvas || !ctx) return true
+    // If there are pasted images, canvas is definitely not blank
+    if (pastedImages.length > 0) return false
     const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data
     for (let i = 3; i < data.length; i += 4) {
       if (data[i] > 0) return false
     }
     return true
-  }, [])
+  }, [pastedImages])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -458,20 +492,25 @@ function EditPage() {
           const img = new Image()
           img.onload = () => {
             const canvas = canvasRef.current
-            const ctx = getCtx()
-            if (!canvas || !ctx) return
-            // Center pasted image, scale to fit if needed
-            const maxW = canvas.width * 0.7
-            const maxH = canvas.height * 0.7
+            if (!canvas) return
+            const maxW = canvas.width * 0.6
+            const maxH = canvas.height * 0.6
             const scale = Math.min(1, maxW / img.width, maxH / img.height)
             const w = img.width * scale
             const h = img.height * scale
             const x = (canvas.width - w) / 2
             const y = (canvas.height - h) / 2
-            ctx.globalCompositeOperation = 'source-over'
-            ctx.drawImage(img, x, y, w, h)
+            // Convert blob URL → dataURL so we can draw it to canvas later
+            const tmpCanvas = document.createElement('canvas')
+            tmpCanvas.width = img.width
+            tmpCanvas.height = img.height
+            tmpCanvas.getContext('2d')!.drawImage(img, 0, 0)
+            const src = tmpCanvas.toDataURL('image/png')
             URL.revokeObjectURL(url)
-            saveSnapshot()
+            setPastedImages(prev => [
+              ...prev.map(p => ({ ...p, selected: false })),
+              { id: crypto.randomUUID(), src, x, y, w, h, rotation: 0, selected: true },
+            ])
             setCanvasError(false)
           }
           img.src = url
@@ -481,14 +520,112 @@ function EditPage() {
     }
     window.addEventListener('paste', handler)
     return () => window.removeEventListener('paste', handler)
-  }, [saveSnapshot])
+  }, [])
+
+  /** Flatten all pasted images onto the canvas (called before submit) */
+  const compositeImages = useCallback((): Promise<void> => {
+    return new Promise(resolve => {
+      const canvas = canvasRef.current
+      const ctx = getCtx()
+      if (!canvas || !ctx || pastedImages.length === 0) { resolve(); return }
+      let loaded = 0
+      if (pastedImages.length === 0) { resolve(); return }
+      const imgs: HTMLImageElement[] = pastedImages.map(pi => {
+        const img = new Image()
+        img.onload = () => {
+          loaded++
+          if (loaded === pastedImages.length) {
+            // Draw each image in order
+            pastedImages.forEach((pi, i) => {
+              ctx.save()
+              const cx = pi.x + pi.w / 2
+              const cy = pi.y + pi.h / 2
+              ctx.translate(cx, cy)
+              ctx.rotate((pi.rotation * Math.PI) / 180)
+              ctx.drawImage(imgs[i], -pi.w / 2, -pi.h / 2, pi.w, pi.h)
+              ctx.restore()
+            })
+            setPastedImages([])
+            resolve()
+          }
+        }
+        img.src = pi.src
+        return img
+      })
+    })
+  }, [pastedImages])
+
+  // Pointer handlers for drag / resize / rotate on overlay images
+  const startInteract = useCallback((
+    e: React.PointerEvent,
+    id: string,
+    mode: 'drag' | 'resize' | 'rotate',
+  ) => {
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const pi = pastedImages.find(p => p.id === id)
+    if (!pi) return
+    setPastedImages(prev => prev.map(p => ({ ...p, selected: p.id === id })))
+    const canvas = canvasRef.current!
+    const rect = canvas.getBoundingClientRect()
+    const scaleX = canvas.width / rect.width
+    const scaleY = canvas.height / rect.height
+    // centre of image in client space
+    const cx = rect.left + (pi.x + pi.w / 2) / scaleX
+    const cy = rect.top  + (pi.y + pi.h / 2) / scaleY
+    interactRef.current = {
+      mode, id,
+      startX: e.clientX, startY: e.clientY,
+      origX: pi.x, origY: pi.y, origW: pi.w, origH: pi.h, origR: pi.rotation,
+      cx, cy,
+    }
+  }, [pastedImages])
+
+  const onPointerMove = useCallback((e: React.PointerEvent) => {
+    const st = interactRef.current
+    if (!st) return
+    const canvas = canvasRef.current!
+    const rect = canvas.getBoundingClientRect()
+    const scaleX = canvas.width / rect.width
+    const scaleY = canvas.height / rect.height
+    const dx = (e.clientX - st.startX) * scaleX
+    const dy = (e.clientY - st.startY) * scaleY
+
+    setPastedImages(prev => prev.map(p => {
+      if (p.id !== st.id) return p
+      if (st.mode === 'drag') {
+        return { ...p, x: st.origX + dx, y: st.origY + dy }
+      }
+      if (st.mode === 'resize') {
+        const newW = Math.max(20, st.origW + dx)
+        const newH = Math.max(20, st.origH + dy)
+        return { ...p, w: newW, h: newH }
+      }
+      if (st.mode === 'rotate') {
+        // angle from centre to current pointer vs. centre to start pointer
+        const startAngle = Math.atan2(st.startY - st.cy, st.startX - st.cx)
+        const currAngle  = Math.atan2(e.clientY  - st.cy, e.clientX  - st.cx)
+        const delta = ((currAngle - startAngle) * 180) / Math.PI
+        return { ...p, rotation: st.origR + delta }
+      }
+      return p
+    }))
+  }, [])
+
+  const onPointerUp = useCallback(() => {
+    interactRef.current = null
+  }, [])
+
+  // Click on canvas background → deselect all images
+  const deselectAll = useCallback(() => {
+    setPastedImages(prev => prev.map(p => ({ ...p, selected: false })))
+  }, [])
 
 // SUBMIT
   const handleSubmit = async () => {
     // Validate: sketch must not be blank
     if (isCanvasBlank()) {
       setCanvasError(true)
-      setToast('Please draw something before submitting.')
       return
     }
 
@@ -501,13 +638,16 @@ function EditPage() {
     const canvas = canvasRef.current
     if (!canvas) return
 
-    // Convert canvas to base64
-    const image_base64 = canvas.toDataURL('image/png').split(',')[1]
-    const garment_type = activeTemplate!.name
-    const garment_subtype = activeSubtype?.name ?? undefined
-
     setIsSubmitting(true)
     try {
+      // Flatten any interactive overlay images onto the canvas first
+      await compositeImages()
+
+      // Convert canvas to base64
+      const image_base64 = canvas.toDataURL('image/png').split(',')[1]
+      const garment_type = activeTemplate!.name
+      const garment_subtype = activeSubtype?.name ?? undefined
+
       const res = await fetch('/api/run-pipeline/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -521,8 +661,17 @@ function EditPage() {
       })
 
       if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err?.error || 'Server error')
+        let errMsg = `Server error (${res.status})`
+        try {
+          const text = await res.text()
+          if (text) {
+            const err = JSON.parse(text)
+            errMsg = err?.error || err?.message || errMsg
+          }
+        } catch {
+          // non-JSON error body — keep the default message
+        }
+        throw new Error(errMsg)
       }
 
       const result = await res.json()
@@ -738,6 +887,9 @@ function EditPage() {
               transition: 'border-color 0.2s',
               cursor: tool === 'eraser' ? 'cell' : 'crosshair',
             }}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+
           >
             {/* Template ghost image */}
             {previewImage && (
@@ -781,7 +933,7 @@ function EditPage() {
             <canvas
               ref={canvasRef}
               style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none' }}
-              onMouseDown={startDraw}
+              onMouseDown={e => { deselectAll(); startDraw(e) }}
               onMouseMove={draw}
               onMouseUp={stopDraw}
               onMouseLeave={stopDraw}
@@ -789,6 +941,89 @@ function EditPage() {
               onTouchMove={draw}
               onTouchEnd={stopDraw}
             />
+
+            {/* Interactive pasted-image overlay */}
+            {pastedImages.map(pi => {
+              const canvas = canvasRef.current
+              if (!canvas) return null
+              const rect = canvas.getBoundingClientRect()
+              const scaleX = rect.width  / canvas.width
+              const scaleY = rect.height / canvas.height
+              // Convert canvas-pixel coords → CSS pixel coords within the wrapper
+              const cssX = pi.x * scaleX
+              const cssY = pi.y * scaleY
+              const cssW = pi.w * scaleX
+              const cssH = pi.h * scaleY
+
+              return (
+                <div
+                  key={pi.id}
+                  style={{
+                    position: 'absolute',
+                    left: cssX,
+                    top: cssY,
+                    width: cssW,
+                    height: cssH,
+                    transform: `rotate(${pi.rotation}deg)`,
+                    transformOrigin: 'center center',
+                    boxSizing: 'border-box',
+                    border: pi.selected ? '2px solid #2f6fed' : '2px solid transparent',
+                    borderRadius: '3px',
+                    cursor: 'move',
+                    touchAction: 'none',
+                    userSelect: 'none',
+                  }}
+                  onPointerDown={e => startInteract(e, pi.id, 'drag')}
+                >
+                  <img
+                    src={pi.src}
+                    draggable={false}
+                    style={{ width: '100%', height: '100%', display: 'block', pointerEvents: 'none' }}
+                    alt="pasted"
+                  />
+
+                  {pi.selected && (
+                    <>
+                      {/* Resize handle — bottom-right */}
+                      <div
+                        title="Resize"
+                        style={{
+                          position: 'absolute', bottom: -6, right: -6,
+                          width: 14, height: 14, background: '#2f6fed',
+                          borderRadius: '50%', cursor: 'se-resize',
+                        }}
+                        onPointerDown={e => startInteract(e, pi.id, 'resize')}
+                      />
+                      {/* Rotate handle — top-centre */}
+                      <div
+                        title="Rotate"
+                        style={{
+                          position: 'absolute', top: -22, left: '50%',
+                          transform: 'translateX(-50%)',
+                          width: 14, height: 14, background: '#ff8c00',
+                          borderRadius: '50%', cursor: 'grab',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          fontSize: 9, color: '#fff',
+                        }}
+                        onPointerDown={e => startInteract(e, pi.id, 'rotate')}
+                      >↻</div>
+                      {/* Delete button — top-right */}
+                      <div
+                        title="Delete"
+                        style={{
+                          position: 'absolute', top: -8, right: -8,
+                          width: 16, height: 16, background: '#e42727',
+                          borderRadius: '50%', cursor: 'pointer',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          fontSize: 10, color: '#fff', fontWeight: 700, lineHeight: 1,
+                        }}
+                        onPointerDown={e => { e.stopPropagation(); setPastedImages(prev => prev.filter(p => p.id !== pi.id)) }}
+                      >×</div>
+                    </>
+                  )}
+                </div>
+              )
+            })}
           </div>
 
           {canvasError && (

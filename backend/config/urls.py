@@ -20,6 +20,5 @@ from api_app.views import SubmitAPIView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('submit/', SubmitAPIView.as_view()),
     path('api/', include('api_app.urls')),
 ]
