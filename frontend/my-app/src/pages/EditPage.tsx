@@ -49,40 +49,40 @@ const templates = [
     name: 'T-Shirt',
     image: '/templates/tshirt.png',
     subtypes: [
-      { id: 'crew-neck-tshirt', name: 'Crew Neck T-Shirt', image: '/templates/tshirt.png' },
-      { id: 'v-neck-tshirt', name: 'V-Neck T-Shirt', image: '/templates/v-neck-tshirt.png' },
+      { id: 'crew-neck-tshirt', name: 'Crew Neck T-Shirt', image: '/templates/tshirt.png', mask: '/masks/crew-neck-t-shirt-mask.png' },
+      { id: 'v-neck-tshirt', name: 'V-Neck T-Shirt', image: '/templates/v-neck-tshirt.png', mask: null },
     ],
   },
   {
     id: 'shirt',
     name: 'Shirt',
     image: '/templates/polo-shirt.png',
-    subtypes: [{ id: 'polo-shirt', name: 'Polo Shirt', image: '/templates/polo-shirt.png' }],
+    subtypes: [{ id: 'polo-shirt', name: 'Polo Shirt', image: '/templates/polo-shirt.png', mask: null }],
   },
   {
     id: 'long-sleeve',
     name: 'Long-sleeve',
     image: '/templates/long-sleeve.png',
     subtypes: [
-      { id: 'crew-neck-long-sleeve', name: 'Crew Neck Long-sleeve', image: '/templates/long-sleeve.png' },
-      { id: 'v-neck-long-sleeve', name: 'V-Neck Long-sleeve', image: '/templates/v-neck-long-sleeve.png' },
-      { id: 'zip-jacket', name: 'Zip Jacket', image: '/templates/zip-jacket.jpg' },
+      { id: 'crew-neck-long-sleeve', name: 'Crew Neck Long-sleeve', image: '/templates/long-sleeve.png', mask: null },
+      { id: 'v-neck-long-sleeve', name: 'V-Neck Long-sleeve', image: '/templates/v-neck-long-sleeve.png', mask: null },
+      { id: 'zip-jacket', name: 'Zip Jacket', image: '/templates/zip-jacket.jpg', mask: null },
     ],
   },
   {
     id: 'sweater',
     name: 'Sweater',
     image: '/templates/sweater.jpg',
-    subtypes: [{ id: 'crew-neck-sweater', name: 'Crew Neck Sweater', image: '/templates/sweater.jpg' }],
+    subtypes: [{ id: 'crew-neck-sweater', name: 'Crew Neck Sweater', image: '/templates/sweater.jpg', mask: null }],
   },
   {
     id: 'pants',
     name: 'Pants',
     image: '/templates/pants.jpg',
     subtypes: [
-      { id: 'straight-leg-pants', name: 'Straight-Leg Pants', image: '/templates/pants.jpg' },
-      { id: 'wide-leg-pants', name: 'Wide-Leg Pants', image: '/templates/wide-leg-pants.jpg' },
-      { id: 'tapered-pants', name: 'Tapered Pants', image: '/templates/tapered-pants.jpg' },
+      { id: 'straight-leg-pants', name: 'Straight-Leg Pants', image: '/templates/pants.jpg', mask: null },
+      { id: 'wide-leg-pants', name: 'Wide-Leg Pants', image: '/templates/wide-leg-pants.jpg', mask: null },
+      { id: 'tapered-pants', name: 'Tapered Pants', image: '/templates/tapered-pants.jpg', mask: null },
     ],
   },
   {
@@ -90,9 +90,9 @@ const templates = [
     name: 'Dress',
     image: '/templates/dress.jpg',
     subtypes: [
-      { id: 'short-sleeve-dress', name: 'Short-Sleeve Dress', image: '/templates/dress.jpg' },
-      { id: 'ruffle-dress', name: 'Ruffle Dress', image: '/templates/ruffle-dress.jpg' },
-      { id: 'halter-maxi-dress', name: 'Halter Maxi Dress', image: '/templates/halter-maxi-dress.jpg' },
+      { id: 'short-sleeve-dress', name: 'Short-Sleeve Dress', image: '/templates/dress.jpg', mask: null },
+      { id: 'ruffle-dress', name: 'Ruffle Dress', image: '/templates/ruffle-dress.jpg', mask: null },
+      { id: 'halter-maxi-dress', name: 'Halter Maxi Dress', image: '/templates/halter-maxi-dress.jpg', mask: null },
     ],
   },
 ]
@@ -276,6 +276,12 @@ function EditPage() {
 
   const navigate = useNavigate()
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  /**
+   * Holds a pre-processed version of the active mask where white pixels have
+   * been converted to fully opaque and black pixels to fully transparent.
+   * Built once when the subtype changes; null when no mask is active.
+   */
+  const maskCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const [isDrawing, setIsDrawing] = useState(false)
   const [drawColor, setDrawColor] = useState('#000000')
   const [brushSize, setBrushSize] = useState(BRUSH_SIZES[1])
@@ -323,6 +329,18 @@ function EditPage() {
 // CANVAS HELPERS
   const getCtx = () => canvasRef.current?.getContext('2d') ?? null
 
+  // Clear canvas whenever the selected garment changes (template OR subtype)
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    setPastedImages([])
+    const snap = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    setHistory([snap])
+    setHistoryIndex(0)
+  }, [previewImage])
+
   const saveSnapshot = useCallback(() => {
     const canvas = canvasRef.current
     const ctx = getCtx()
@@ -363,6 +381,91 @@ function EditPage() {
     setHistoryIndex(0)
   }, [])
 
+  // ─── Mask ────────────────────────────────────────────────────────────────────
+
+  /**
+   * Load the mask image, convert its brightness to alpha (white→opaque,
+   * black→transparent), and store the result as an offscreen canvas.
+   * This conversion happens once per subtype change, not on every stroke.
+   */
+  useEffect(() => {
+    const maskPath = activeSubtype?.mask ?? null
+    if (!maskPath) {
+      maskCanvasRef.current = null
+      return
+    }
+    const img = new Image()
+    img.onload = () => {
+      const mc = document.createElement('canvas')
+      mc.width  = img.naturalWidth
+      mc.height = img.naturalHeight
+      const mCtx = mc.getContext('2d')!
+
+      // Draw the B&W image
+      mCtx.drawImage(img, 0, 0)
+
+      // Convert brightness → alpha in-place.
+      // For each pixel: alpha = average of R, G, B (white=255→opaque, black=0→transparent)
+      const id = mCtx.getImageData(0, 0, mc.width, mc.height)
+      const d  = id.data
+      for (let i = 0; i < d.length; i += 4) {
+        const brightness = (d[i] + d[i + 1] + d[i + 2]) / 3
+        d[i]     = 255  // R — set to white so destination-in yields clean whites
+        d[i + 1] = 255  // G
+        d[i + 2] = 255  // B
+        d[i + 3] = brightness  // A — the actual clip value
+      }
+      mCtx.putImageData(id, 0, 0)
+
+      maskCanvasRef.current = mc
+    }
+    img.src = maskPath
+  }, [activeSubtype])
+
+  /**
+   * Clip the drawing canvas to the mask shape.
+   * Uses destination-in on an offscreen composite so only pixels inside the
+   * white mask region survive. Called after every stroke/undo/redo/clear/paste.
+   */
+  const applyMask = useCallback(() => {
+    const mc     = maskCanvasRef.current
+    const canvas = canvasRef.current
+    const ctx    = canvas?.getContext('2d')
+    if (!canvas || !ctx || !mc) return
+
+    // Compute the same "object-fit: contain, centered" rect used by the ghost
+    // template image (maxWidth: 320px, maxHeight: 340px), translated into
+    // canvas pixel space via the CSS→pixel scale ratio.
+    const rect   = canvas.getBoundingClientRect()
+    const scaleX = canvas.width  / (rect.width  || canvas.width)
+    const scaleY = canvas.height / (rect.height || canvas.height)
+    const maxWpx = 320 * scaleX
+    const maxHpx = 340 * scaleY
+    const aspect = mc.width / mc.height
+    let drawW = maxWpx
+    let drawH = drawW / aspect
+    if (drawH > maxHpx) { drawH = maxHpx; drawW = drawH * aspect }
+    const drawX = (canvas.width  - drawW) / 2
+    const drawY = (canvas.height - drawH) / 2
+
+    const tmp   = document.createElement('canvas')
+    tmp.width   = canvas.width
+    tmp.height  = canvas.height
+    const tCtx  = tmp.getContext('2d')!
+
+    // 1. Copy current drawing
+    tCtx.drawImage(canvas, 0, 0)
+
+    // 2. Clip to mask alpha at the correct position and size
+    tCtx.globalCompositeOperation = 'destination-in'
+    tCtx.drawImage(mc, drawX, drawY, drawW, drawH)
+    tCtx.globalCompositeOperation = 'source-over'
+
+    // 3. Write result back
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(tmp, 0, 0)
+  }, [])
+
   const getPos = (e: React.MouseEvent | React.TouchEvent): Point | null => {
     const canvas = canvasRef.current
     if (!canvas) return null
@@ -385,6 +488,10 @@ function EditPage() {
 
   const startDraw = (e: React.MouseEvent | React.TouchEvent) => {
     e.preventDefault()
+    if (!selectedTemplateId) {
+      setToast('Please select a template first.')
+      return
+    }
     const pos = getPos(e)
     if (!pos) return
     const ctx = getCtx()
@@ -434,6 +541,7 @@ function EditPage() {
     setIsDrawing(false)
     lastPoint.current = null
     ctx_reset()
+    applyMask()
     saveSnapshot()
   }
 
@@ -449,8 +557,9 @@ function EditPage() {
     const ctx = getCtx()
     if (!ctx || !prev) return
     ctx.putImageData(prev, 0, 0)
+    applyMask()
     setHistoryIndex(i => i - 1)
-  }, [history, historyIndex])
+  }, [history, historyIndex, applyMask])
 
   const redo = useCallback(() => {
     if (historyIndex >= history.length - 1) return
@@ -458,16 +567,18 @@ function EditPage() {
     const ctx = getCtx()
     if (!ctx || !next) return
     ctx.putImageData(next, 0, 0)
+    applyMask()
     setHistoryIndex(i => i + 1)
-  }, [history, historyIndex])
+  }, [history, historyIndex, applyMask])
 
   const clear = useCallback(() => {
     const canvas = canvasRef.current
     const ctx = getCtx()
     if (!canvas || !ctx) return
     ctx.clearRect(0, 0, canvas.width, canvas.height)
+    applyMask()
     saveSnapshot()
-  }, [saveSnapshot])
+  }, [saveSnapshot, applyMask])
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -546,6 +657,7 @@ function EditPage() {
               ctx.restore()
             })
             setPastedImages([])
+            applyMask()
             resolve()
           }
         }
@@ -553,7 +665,7 @@ function EditPage() {
         return img
       })
     })
-  }, [pastedImages])
+  }, [pastedImages, applyMask])
 
   // Pointer handlers for drag / resize / rotate on overlay images
   const startInteract = useCallback((
@@ -932,11 +1044,21 @@ function EditPage() {
 
             <canvas
               ref={canvasRef}
-              style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none' }}
+              style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none',
+                cursor: !selectedTemplateId ? 'not-allowed' : tool === 'eraser' ? 'cell' : 'crosshair' }}
               onMouseDown={e => { deselectAll(); startDraw(e) }}
               onMouseMove={draw}
               onMouseUp={stopDraw}
               onMouseLeave={stopDraw}
+              onMouseEnter={e => {
+                // Resume as a brand-new stroke if the mouse button is still held —
+                // lastPoint is set to the entry position so there's no line connecting
+                // the exit point to the entry point.
+                if (e.buttons === 1 && selectedTemplateId) {
+                  const pos = getPos(e)
+                  if (pos) { setIsDrawing(true); lastPoint.current = pos }
+                }
+              }}
               onTouchStart={startDraw}
               onTouchMove={draw}
               onTouchEnd={stopDraw}
