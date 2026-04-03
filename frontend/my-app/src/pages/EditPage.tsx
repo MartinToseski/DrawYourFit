@@ -282,14 +282,18 @@ function EditPage() {
    * Built once when the subtype changes; null when no mask is active.
    */
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  // Alpha-converted blob URL of the mask — used as CSS mask-image on the pasted-images overlay
+  const [maskAlphaBlobUrl, setMaskAlphaBlobUrl] = useState<string | null>(null)
   const [isDrawing, setIsDrawing] = useState(false)
   const [drawColor, setDrawColor] = useState('#000000')
   const [brushSize, setBrushSize] = useState(BRUSH_SIZES[1])
   const [tool, setTool] = useState<'pen' | 'eraser'>('pen')
   const lastPoint = useRef<Point | null>(null)
 
-  const [history, setHistory] = useState<ImageData[]>([])
+  const [history, setHistory] = useState<{ snap: ImageData; pasted: PastedImageObj[] }[]>([])
   const [historyIndex, setHistoryIndex] = useState(-1)
+  // Always-current ref so callbacks can read pastedImages without stale closure
+  const pastedImagesRef = useRef<PastedImageObj[]>([])
 
   const [canvasError, setCanvasError] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
@@ -297,6 +301,7 @@ function EditPage() {
 
     // Pasted images live as interactive overlay objects until submit
   const [pastedImages, setPastedImages] = useState<PastedImageObj[]>([])
+  useEffect(() => { pastedImagesRef.current = pastedImages }, [pastedImages])
   const overlayRef = useRef<HTMLDivElement>(null)
 
   // Drag/resize/rotate interaction state
@@ -337,18 +342,19 @@ function EditPage() {
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     setPastedImages([])
     const snap = ctx.getImageData(0, 0, canvas.width, canvas.height)
-    setHistory([snap])
+    setHistory([{ snap, pasted: [] }])
     setHistoryIndex(0)
   }, [previewImage])
 
-  const saveSnapshot = useCallback(() => {
+  const saveSnapshot = useCallback((pastedOverride?: PastedImageObj[]) => {
     const canvas = canvasRef.current
     const ctx = getCtx()
     if (!canvas || !ctx) return
     const snap = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    const pasted = pastedOverride ?? pastedImagesRef.current
     setHistory(prev => {
       const next = prev.slice(0, historyIndex + 1)
-      next.push(snap)
+      next.push({ snap, pasted })
       return next
     })
     setHistoryIndex(prev => prev + 1)
@@ -377,7 +383,7 @@ function EditPage() {
     // Save blank initial snapshot
     const ctx = canvas.getContext('2d')!
     const snap = ctx.getImageData(0, 0, canvas.width, canvas.height)
-    setHistory([snap])
+    setHistory([{ snap, pasted: [] }])
     setHistoryIndex(0)
   }, [])
 
@@ -392,6 +398,7 @@ function EditPage() {
     const maskPath = activeSubtype?.mask ?? null
     if (!maskPath) {
       maskCanvasRef.current = null
+      setMaskAlphaBlobUrl(prev => { if (prev) URL.revokeObjectURL(prev); return null })
       return
     }
     const img = new Image()
@@ -418,6 +425,17 @@ function EditPage() {
       mCtx.putImageData(id, 0, 0)
 
       maskCanvasRef.current = mc
+
+      // Also produce a blob URL from the alpha-converted canvas so it can be
+      // used as a CSS mask-image on the pasted-images overlay div.
+      // Using a blob URL means the browser never treats it as cross-origin.
+      mc.toBlob(blob => {
+        if (!blob) return
+        setMaskAlphaBlobUrl(prev => {
+          if (prev) URL.revokeObjectURL(prev)
+          return URL.createObjectURL(blob)
+        })
+      }, 'image/png')
     }
     img.src = maskPath
   }, [activeSubtype])
@@ -553,21 +571,23 @@ function EditPage() {
 // UNDO / REDO
   const undo = useCallback(() => {
     if (historyIndex <= 0) return
-    const prev = history[historyIndex - 1]
+    const entry = history[historyIndex - 1]
     const ctx = getCtx()
-    if (!ctx || !prev) return
-    ctx.putImageData(prev, 0, 0)
+    if (!ctx || !entry) return
+    ctx.putImageData(entry.snap, 0, 0)
     applyMask()
+    setPastedImages(entry.pasted)
     setHistoryIndex(i => i - 1)
   }, [history, historyIndex, applyMask])
 
   const redo = useCallback(() => {
     if (historyIndex >= history.length - 1) return
-    const next = history[historyIndex + 1]
+    const entry = history[historyIndex + 1]
     const ctx = getCtx()
-    if (!ctx || !next) return
-    ctx.putImageData(next, 0, 0)
+    if (!ctx || !entry) return
+    ctx.putImageData(entry.snap, 0, 0)
     applyMask()
+    setPastedImages(entry.pasted)
     setHistoryIndex(i => i + 1)
   }, [history, historyIndex, applyMask])
 
@@ -576,15 +596,27 @@ function EditPage() {
     const ctx = getCtx()
     if (!canvas || !ctx) return
     ctx.clearRect(0, 0, canvas.width, canvas.height)
+    setPastedImages([])
     applyMask()
-    saveSnapshot()
+    saveSnapshot([])
   }, [saveSnapshot, applyMask])
+
+  const saveSnapshotRef = useRef<(p?: PastedImageObj[]) => void>(() => {})
+  useEffect(() => { saveSnapshotRef.current = saveSnapshot }, [saveSnapshot])
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey
       if (mod && e.key === 'z' && !e.shiftKey) { e.preventDefault(); undo() }
       if (mod && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) { e.preventDefault(); redo() }
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        const current = pastedImagesRef.current
+        if (!current.some(p => p.selected)) return
+        e.preventDefault()
+        const next = current.filter(p => !p.selected)
+        setPastedImages(next)
+        setTimeout(() => saveSnapshotRef.current(next), 0)
+      }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
@@ -604,13 +636,26 @@ function EditPage() {
           img.onload = () => {
             const canvas = canvasRef.current
             if (!canvas) return
-            const maxW = canvas.width * 0.6
-            const maxH = canvas.height * 0.6
+            // Compute the template region in canvas-pixel space (mirrors applyMask logic)
+            const rect   = canvas.getBoundingClientRect()
+            const scaleX = canvas.width  / (rect.width  || canvas.width)
+            const scaleY = canvas.height / (rect.height || canvas.height)
+            const mc = maskCanvasRef.current
+            const aspect = mc ? mc.width / mc.height : 320 / 340
+            const maxWpx = 320 * scaleX
+            const maxHpx = 340 * scaleY
+            let tW = maxWpx; let tH = tW / aspect
+            if (tH > maxHpx) { tH = maxHpx; tW = tH * aspect }
+            const tX = (canvas.width  - tW) / 2
+            const tY = (canvas.height - tH) / 2
+            // Fit pasted image to 70% of the template area
+            const maxW = tW * 0.7
+            const maxH = tH * 0.7
             const scale = Math.min(1, maxW / img.width, maxH / img.height)
             const w = img.width * scale
             const h = img.height * scale
-            const x = (canvas.width - w) / 2
-            const y = (canvas.height - h) / 2
+            const x = tX + (tW - w) / 2
+            const y = tY + (tH - h) / 2
             // Convert blob URL → dataURL so we can draw it to canvas later
             const tmpCanvas = document.createElement('canvas')
             tmpCanvas.width = img.width
@@ -618,11 +663,13 @@ function EditPage() {
             tmpCanvas.getContext('2d')!.drawImage(img, 0, 0)
             const src = tmpCanvas.toDataURL('image/png')
             URL.revokeObjectURL(url)
-            setPastedImages(prev => [
-              ...prev.map(p => ({ ...p, selected: false })),
+            const newPasted = [
+              ...pastedImagesRef.current.map(p => ({ ...p, selected: false })),
               { id: crypto.randomUUID(), src, x, y, w, h, rotation: 0, selected: true },
-            ])
+            ]
+            setPastedImages(newPasted)
             setCanvasError(false)
+            setTimeout(() => saveSnapshotRef.current(newPasted), 0)
           }
           img.src = url
           break
@@ -725,6 +772,9 @@ function EditPage() {
   }, [])
 
   const onPointerUp = useCallback(() => {
+    if (interactRef.current) {
+      saveSnapshotRef.current()
+    }
     interactRef.current = null
   }, [])
 
@@ -1064,16 +1114,50 @@ function EditPage() {
               onTouchEnd={stopDraw}
             />
 
-            {/* Interactive pasted-image overlay */}
+            {/* Interactive pasted-image overlay — sized to exactly match the ghost
+                template image (maxWidth:320px / maxHeight:340px, centered).
+                The CSS mask therefore scales 1:1 with the shirt outline.
+                Item coordinates are stored in canvas-pixel space; we subtract the
+                template origin so they're expressed relative to this overlay. */}
+            <div style={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)',
+              maxWidth: '320px',
+              maxHeight: '340px',
+              width: '100%',
+              height: '100%',
+              pointerEvents: 'none',
+              ...(maskAlphaBlobUrl ? {
+                maskImage: `url(${maskAlphaBlobUrl})`,
+                maskSize: 'contain',
+                maskRepeat: 'no-repeat',
+                maskPosition: 'center',
+                WebkitMaskImage: `url(${maskAlphaBlobUrl})`,
+                WebkitMaskSize: 'contain',
+                WebkitMaskRepeat: 'no-repeat',
+                WebkitMaskPosition: 'center',
+              } : {}),
+            }}>
             {pastedImages.map(pi => {
               const canvas = canvasRef.current
               if (!canvas) return null
               const rect = canvas.getBoundingClientRect()
               const scaleX = rect.width  / canvas.width
               const scaleY = rect.height / canvas.height
-              // Convert canvas-pixel coords → CSS pixel coords within the wrapper
-              const cssX = pi.x * scaleX
-              const cssY = pi.y * scaleY
+              // Template origin in CSS px (same centering as the ghost image)
+              const mc = maskCanvasRef.current
+              const aspect = mc ? mc.width / mc.height : 320 / 340
+              const boxW = Math.min(320, rect.width)
+              const boxH = Math.min(340, rect.height)
+              let tW = boxW; let tH = tW / aspect
+              if (tH > boxH) { tH = boxH; tW = tH * aspect }
+              const tOriginX = (rect.width  / 2) - (tW / 2)  // CSS px from wrapper left
+              const tOriginY = (rect.height / 2) - (tH / 2)  // CSS px from wrapper top
+              // Item position in CSS px relative to template origin
+              const cssX = pi.x * scaleX - tOriginX
+              const cssY = pi.y * scaleY - tOriginY
               const cssW = pi.w * scaleX
               const cssH = pi.h * scaleY
 
@@ -1094,6 +1178,7 @@ function EditPage() {
                     cursor: 'move',
                     touchAction: 'none',
                     userSelect: 'none',
+                    pointerEvents: 'all',
                   }}
                   onPointerDown={e => startInteract(e, pi.id, 'drag')}
                 >
@@ -1139,13 +1224,19 @@ function EditPage() {
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           fontSize: 10, color: '#fff', fontWeight: 700, lineHeight: 1,
                         }}
-                        onPointerDown={e => { e.stopPropagation(); setPastedImages(prev => prev.filter(p => p.id !== pi.id)) }}
+                        onPointerDown={e => {
+                          e.stopPropagation()
+                          const next = pastedImagesRef.current.filter(p => p.id !== pi.id)
+                          setPastedImages(next)
+                          setTimeout(() => saveSnapshotRef.current(next), 0)
+                        }}
                       >×</div>
                     </>
                   )}
                 </div>
               )
             })}
+            </div>
           </div>
 
           {canvasError && (
