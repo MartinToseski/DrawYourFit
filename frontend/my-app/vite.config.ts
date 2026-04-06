@@ -8,4 +8,9 @@ export default defineConfig({
     globals: true,
     setupFiles: './src/test/setup.ts',
   },
+  test: {
+    environment: 'happy-dom',
+    globals: true,
+    setupFiles: './src/test/setup.ts',
+  },
 })
