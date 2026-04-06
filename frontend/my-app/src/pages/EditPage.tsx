@@ -130,8 +130,8 @@ function EditPage() {
                       aria-pressed={isSelected}
                       onClick={() => setSelectedSubtypeId(subtype.id)}
                       style={{
-                        border: isSelected ? '2px solid #2f6fed' : undefined,
-                        backgroundColor: isSelected ? '#eef4ff' : undefined,
+                        border: isSelected ? '2px solid #e42727' : undefined,
+                        backgroundColor: isSelected ? '#ffffff' : undefined,
                       }}
                     >
                       <img
