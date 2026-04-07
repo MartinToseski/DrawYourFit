@@ -1319,15 +1319,6 @@ function EditPage() {
       <div className="page-actions">
         <button
           type="button"
-          className="button button-secondary"
-          onClick={() => navigate('/')}
-          disabled={isSubmitting}
-          style={{ opacity: isSubmitting ? 0.45 : 1, cursor: isSubmitting ? 'not-allowed' : 'pointer' }}
-        >
-          Home
-        </button>
-        <button
-          type="button"
           className="button button-primary"
           onClick={handleSubmit}
           disabled={isSubmitting}
