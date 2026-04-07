@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 // ***************************************************
@@ -50,39 +50,39 @@ const templates = [
     image: '/templates/tshirt.png',
     subtypes: [
       { id: 'crew-neck-tshirt', name: 'Crew Neck T-Shirt', image: '/templates/tshirt.png', mask: '/masks/crew-neck-t-shirt-mask.png' },
-      { id: 'v-neck-tshirt', name: 'V-Neck T-Shirt', image: '/templates/v-neck-tshirt.png', mask: null },
+      { id: 'v-neck-tshirt', name: 'V-Neck T-Shirt', image: '/templates/v-neck-tshirt.png', mask: '/masks/v-neck-tshirt-mask.png' },
     ],
   },
   {
     id: 'shirt',
     name: 'Shirt',
     image: '/templates/polo-shirt.png',
-    subtypes: [{ id: 'polo-shirt', name: 'Polo Shirt', image: '/templates/polo-shirt.png', mask: null }],
+    subtypes: [{ id: 'polo-shirt', name: 'Polo Shirt', image: '/templates/polo-shirt.png', mask: '/masks/polo-shirt-mask.png' }],
   },
   {
     id: 'long-sleeve',
     name: 'Long-sleeve',
     image: '/templates/long-sleeve.png',
     subtypes: [
-      { id: 'crew-neck-long-sleeve', name: 'Crew Neck Long-sleeve', image: '/templates/long-sleeve.png', mask: null },
-      { id: 'v-neck-long-sleeve', name: 'V-Neck Long-sleeve', image: '/templates/v-neck-long-sleeve.png', mask: null },
-      { id: 'zip-jacket', name: 'Zip Jacket', image: '/templates/zip-jacket.jpg', mask: null },
+      { id: 'crew-neck-long-sleeve', name: 'Crew Neck Long-sleeve', image: '/templates/long-sleeve.png', mask: '/masks/crew-neck-long-sleeve-mask.png' },
+      { id: 'v-neck-long-sleeve', name: 'V-Neck Long-sleeve', image: '/templates/v-neck-long-sleeve.png', mask: '/masks/v-neck-long-sleeve-mask.png' },
+      { id: 'zip-jacket', name: 'Zip Jacket', image: '/templates/zip-jacket.jpg', mask: '/masks/zip-jacket-mask.png' },
     ],
   },
   {
     id: 'sweater',
     name: 'Sweater',
     image: '/templates/sweater.jpg',
-    subtypes: [{ id: 'crew-neck-sweater', name: 'Crew Neck Sweater', image: '/templates/sweater.jpg', mask: null }],
+    subtypes: [{ id: 'crew-neck-sweater', name: 'Crew Neck Sweater', image: '/templates/sweater.jpg', mask: '/masks/crew-neck-sweater-mask.png' }],
   },
   {
     id: 'pants',
     name: 'Pants',
     image: '/templates/pants.jpg',
     subtypes: [
-      { id: 'straight-leg-pants', name: 'Straight-Leg Pants', image: '/templates/pants.jpg', mask: null },
-      { id: 'wide-leg-pants', name: 'Wide-Leg Pants', image: '/templates/wide-leg-pants.jpg', mask: null },
-      { id: 'tapered-pants', name: 'Tapered Pants', image: '/templates/tapered-pants.jpg', mask: null },
+      { id: 'straight-leg-pants', name: 'Straight-Leg Pants', image: '/templates/pants.jpg', mask: '/masks/straight-leg-pants-mask.png' },
+      { id: 'wide-leg-pants', name: 'Wide-Leg Pants', image: '/templates/wide-leg-pants.jpg', mask: '/masks/wide-leg-pants-mask.png' },
+      { id: 'tapered-pants', name: 'Tapered Pants', image: '/templates/tapered-pants.jpg', mask: '/masks/tapered-leg-pants-mask.png' },
     ],
   },
   {
@@ -90,9 +90,9 @@ const templates = [
     name: 'Dress',
     image: '/templates/dress.jpg',
     subtypes: [
-      { id: 'short-sleeve-dress', name: 'Short-Sleeve Dress', image: '/templates/dress.jpg', mask: null },
-      { id: 'ruffle-dress', name: 'Ruffle Dress', image: '/templates/ruffle-dress.jpg', mask: null },
-      { id: 'halter-maxi-dress', name: 'Halter Maxi Dress', image: '/templates/halter-maxi-dress.jpg', mask: null },
+      { id: 'short-sleeve-dress', name: 'Short-Sleeve Dress', image: '/templates/dress.jpg', mask: '/masks/short-sleeve-dress-mask.png' },
+      { id: 'ruffle-dress', name: 'Ruffle Dress', image: '/templates/ruffle-dress.jpg', mask: '/masks/ruffle-dress-mask.png' },
+      { id: 'halter-maxi-dress', name: 'Halter Maxi Dress', image: '/templates/halter-maxi-dress.jpg', mask: '/masks/halter-maxi-dress-mask.png' },
     ],
   },
 ]
@@ -298,6 +298,8 @@ function EditPage() {
   const [canvasError, setCanvasError] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  // Eraser cursor position (CSS px relative to canvas wrapper) for the custom circle cursor
+  const [eraserCursor, setEraserCursor] = useState<{ x: number; y: number } | null>(null)
 
     // Pasted images live as interactive overlay objects until submit
   const [pastedImages, setPastedImages] = useState<PastedImageObj[]>([])
@@ -895,7 +897,8 @@ function EditPage() {
                   aria-pressed={isSelected}
                   onClick={() => {
                     setSelectedTemplateId(item.id)
-                    setSelectedSubtypeId(null)
+                    // AC3: auto-select first subtype by default
+                    setSelectedSubtypeId(item.subtypes[0]?.id ?? null)
                   }}
                   style={{
                     border: isSelected ? '2px solid #e42727' : undefined,
@@ -981,25 +984,40 @@ function EditPage() {
               >🧽 Eraser</button>
             </Tooltip>
 
-            {/* Brush sizes */}
-            <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
-              {BRUSH_SIZES.map(s => (
-                <Tooltip key={s} label={`Size ${s}px`}>
-                  <button
-                    type="button"
-                    className={`toolbar-btn${brushSize === s ? ' active' : ''}`}
-                    style={{ padding: '6px 8px' }}
-                    onClick={() => setBrushSize(s)}
-                    aria-label={`Brush size ${s}`}
-                  >
-                    <span
-                      className="brush-dot"
-                      style={{ '--sz': `${Math.min(s, 20)}px` } as React.CSSProperties}
-                    />
-                  </button>
-                </Tooltip>
-              ))}
-            </div>
+            {/* Brush sizes — dots for pen, slider for eraser (AC4) */}
+            {tool === 'eraser' ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '12px', color: '#555', whiteSpace: 'nowrap' }}>Size</span>
+                <input
+                  type="range"
+                  min={3}
+                  max={60}
+                  value={brushSize}
+                  onChange={e => setBrushSize(Number(e.target.value))}
+                  aria-label="Eraser size"
+                  style={{ width: '90px', accentColor: '#2f6fed', cursor: 'pointer' }}
+                />
+              </div>
+            ) : (
+              <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
+                {BRUSH_SIZES.map(s => (
+                  <Tooltip key={s} label={`Size ${s}px`}>
+                    <button
+                      type="button"
+                      className={`toolbar-btn${brushSize === s ? ' active' : ''}`}
+                      style={{ padding: '6px 8px' }}
+                      onClick={() => setBrushSize(s)}
+                      aria-label={`Brush size ${s}`}
+                    >
+                      <span
+                        className="brush-dot"
+                        style={{ '--sz': `${Math.min(s, 20)}px` } as React.CSSProperties}
+                      />
+                    </button>
+                  </Tooltip>
+                ))}
+              </div>
+            )}
 
             {/* Color picker */}
             <ColorPicker color={drawColor} onChange={setDrawColor} />
@@ -1045,14 +1063,45 @@ function EditPage() {
               borderRadius: '12px',
               border: canvasError ? '2px solid #e42727' : '1px dashed #b7c4cd',
               background: '#fcfcfc',
-              overflow: 'hidden',
+              overflow: 'visible',
               transition: 'border-color 0.2s',
-              cursor: tool === 'eraser' ? 'cell' : 'crosshair',
+              cursor: tool === 'eraser' ? 'none' : 'crosshair',
             }}
-            onPointerMove={onPointerMove}
+            onPointerMove={e => {
+              onPointerMove(e)
+              if (tool === 'eraser') {
+                const wrapper = e.currentTarget.getBoundingClientRect()
+                setEraserCursor({ x: e.clientX - wrapper.left, y: e.clientY - wrapper.top })
+              }
+            }}
+            onPointerLeave={() => setEraserCursor(null)}
             onPointerUp={onPointerUp}
-
           >
+            {/* Custom eraser cursor circle — scaled to match actual eraser size */}
+            {tool === 'eraser' && eraserCursor && (() => {
+              const canvas = canvasRef.current
+              const scaleX = canvas ? canvas.getBoundingClientRect().width / canvas.width : 1
+              // eraser actual radius in CSS px: brushSize * 2 (canvas px) * scaleX / 2
+              const radiusCss = brushSize * scaleX
+              const diameter = radiusCss * 2
+              return (
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: eraserCursor.x - radiusCss,
+                    top: eraserCursor.y - radiusCss,
+                    width: diameter,
+                    height: diameter,
+                    borderRadius: '50%',
+                    border: '1.5px solid rgba(0,0,0,0.55)',
+                    background: 'rgba(255,255,255,0.25)',
+                    pointerEvents: 'none',
+                    zIndex: 10,
+                    boxSizing: 'border-box',
+                  }}
+                />
+              )
+            })()}
             {/* Template ghost image */}
             {previewImage && (
               <img
@@ -1095,7 +1144,7 @@ function EditPage() {
             <canvas
               ref={canvasRef}
               style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none',
-                cursor: !selectedTemplateId ? 'not-allowed' : tool === 'eraser' ? 'cell' : 'crosshair' }}
+                cursor: !selectedTemplateId ? 'not-allowed' : tool === 'eraser' ? 'none' : 'crosshair' }}
               onMouseDown={e => { deselectAll(); startDraw(e) }}
               onMouseMove={draw}
               onMouseUp={stopDraw}
@@ -1114,115 +1163,142 @@ function EditPage() {
               onTouchEnd={stopDraw}
             />
 
-            {/* Interactive pasted-image overlay — sized to exactly match the ghost
-                template image (maxWidth:320px / maxHeight:340px, centered).
-                The CSS mask therefore scales 1:1 with the shirt outline.
-                Item coordinates are stored in canvas-pixel space; we subtract the
-                template origin so they're expressed relative to this overlay. */}
-            <div style={{
-              position: 'absolute',
-              top: '50%',
-              left: '50%',
-              transform: 'translate(-50%, -50%)',
-              maxWidth: '320px',
-              maxHeight: '340px',
-              width: '100%',
-              height: '100%',
-              pointerEvents: 'none',
-              ...(maskAlphaBlobUrl ? {
-                maskImage: `url(${maskAlphaBlobUrl})`,
-                maskSize: 'contain',
-                maskRepeat: 'no-repeat',
-                maskPosition: 'center',
-                WebkitMaskImage: `url(${maskAlphaBlobUrl})`,
-                WebkitMaskSize: 'contain',
-                WebkitMaskRepeat: 'no-repeat',
-                WebkitMaskPosition: 'center',
-              } : {}),
-            }}>
+            {/* ── Pasted-image overlay (two-layer approach for AC1 & AC2) ──────────
+                Layer 1 (masked): image pixels clipped to the garment outline.
+                Layer 2 (unmasked): selection border + handles rendered above the
+                mask so they are always fully visible, even at the garment edge. */}
+
             {pastedImages.map(pi => {
               const canvas = canvasRef.current
               if (!canvas) return null
               const rect = canvas.getBoundingClientRect()
               const scaleX = rect.width  / canvas.width
               const scaleY = rect.height / canvas.height
-              // Template origin in CSS px (same centering as the ghost image)
+              // Compute template origin in CSS px (mirrors ghost image centering)
               const mc = maskCanvasRef.current
               const aspect = mc ? mc.width / mc.height : 320 / 340
               const boxW = Math.min(320, rect.width)
               const boxH = Math.min(340, rect.height)
               let tW = boxW; let tH = tW / aspect
               if (tH > boxH) { tH = boxH; tW = tH * aspect }
-              const tOriginX = (rect.width  / 2) - (tW / 2)  // CSS px from wrapper left
-              const tOriginY = (rect.height / 2) - (tH / 2)  // CSS px from wrapper top
-              // Item position in CSS px relative to template origin
-              const cssX = pi.x * scaleX - tOriginX
-              const cssY = pi.y * scaleY - tOriginY
+              const tOriginX = (rect.width  / 2) - (tW / 2)
+              const tOriginY = (rect.height / 2) - (tH / 2)
+              const absX = pi.x * scaleX
+              const absY = pi.y * scaleY
               const cssW = pi.w * scaleX
               const cssH = pi.h * scaleY
 
+              // Issue 1 fix: the mask must NOT be on the rotated element, because
+              // CSS masks live in the element's local (pre-transform) coordinate
+              // space, so they rotate with the element and misalign.
+              // Solution: wrap the rotated image in an unrotated positioned shell
+              // that carries the mask. The shell covers the full canvas area so
+              // the mask coordinates stay stable regardless of image rotation.
               return (
-                <div
-                  key={pi.id}
-                  style={{
-                    position: 'absolute',
-                    left: cssX,
-                    top: cssY,
-                    width: cssW,
-                    height: cssH,
-                    transform: `rotate(${pi.rotation}deg)`,
-                    transformOrigin: 'center center',
-                    boxSizing: 'border-box',
-                    border: pi.selected ? '2px solid #2f6fed' : '2px solid transparent',
-                    borderRadius: '3px',
-                    cursor: 'move',
-                    touchAction: 'none',
-                    userSelect: 'none',
-                    pointerEvents: 'all',
-                  }}
-                  onPointerDown={e => startInteract(e, pi.id, 'drag')}
-                >
-                  <img
-                    src={pi.src}
-                    draggable={false}
-                    style={{ width: '100%', height: '100%', display: 'block', pointerEvents: 'none' }}
-                    alt="pasted"
-                  />
+                <React.Fragment key={pi.id}>
+                  {/* Layer 1 – static masked shell (full canvas size, no rotation)
+                      containing the rotated image positioned within it. */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,             // cover entire canvas wrapper
+                      pointerEvents: 'none',
+                      zIndex: 1,
+                      // Mask applied once here in stable canvas coordinates
+                      ...(maskAlphaBlobUrl ? {
+                        maskImage: `url(${maskAlphaBlobUrl})`,
+                        maskSize: `${tW}px ${tH}px`,
+                        maskRepeat: 'no-repeat',
+                        maskPosition: `${tOriginX}px ${tOriginY}px`,
+                        WebkitMaskImage: `url(${maskAlphaBlobUrl})`,
+                        WebkitMaskSize: `${tW}px ${tH}px`,
+                        WebkitMaskRepeat: 'no-repeat',
+                        WebkitMaskPosition: `${tOriginX}px ${tOriginY}px`,
+                      } : {}),
+                    }}
+                  >
+                    {/* Rotated image — positioned & rotated inside the static shell */}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: absX,
+                        top: absY,
+                        width: cssW,
+                        height: cssH,
+                        transform: `rotate(${pi.rotation}deg)`,
+                        transformOrigin: 'center center',
+                        cursor: 'move',
+                        touchAction: 'none',
+                        userSelect: 'none',
+                        pointerEvents: 'all',
+                      }}
+                      onPointerDown={e => startInteract(e, pi.id, 'drag')}
+                    >
+                      <img
+                        src={pi.src}
+                        draggable={false}
+                        style={{ width: '100%', height: '100%', display: 'block', pointerEvents: 'none' }}
+                        alt="pasted"
+                      />
+                    </div>
+                  </div>
 
+                  {/* Layer 2 – selection border + handles, no mask, always visible */}
                   {pi.selected && (
-                    <>
-                      {/* Resize handle — bottom-right */}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: absX,
+                        top: absY,
+                        width: cssW,
+                        height: cssH,
+                        transform: `rotate(${pi.rotation}deg)`,
+                        transformOrigin: 'center center',
+                        boxSizing: 'border-box',
+                        border: '2px solid #2f6fed',
+                        borderRadius: '3px',
+                        pointerEvents: 'none',
+                        zIndex: 2,
+                      }}
+                    >
+                      {/* Resize handle — bottom-right (AC1) */}
                       <div
                         title="Resize"
                         style={{
-                          position: 'absolute', bottom: -6, right: -6,
-                          width: 14, height: 14, background: '#2f6fed',
+                          position: 'absolute', bottom: -8, right: -8,
+                          width: 16, height: 16, background: '#2f6fed',
                           borderRadius: '50%', cursor: 'se-resize',
+                          pointerEvents: 'all',
+                          boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
                         }}
                         onPointerDown={e => startInteract(e, pi.id, 'resize')}
                       />
-                      {/* Rotate handle — top-centre */}
+                      {/* Rotate handle — top-centre (AC1) */}
                       <div
                         title="Rotate"
                         style={{
-                          position: 'absolute', top: -22, left: '50%',
+                          position: 'absolute', top: -26, left: '50%',
                           transform: 'translateX(-50%)',
-                          width: 14, height: 14, background: '#ff8c00',
+                          width: 18, height: 18, background: '#ff8c00',
                           borderRadius: '50%', cursor: 'grab',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: 9, color: '#fff',
+                          fontSize: 10, color: '#fff',
+                          pointerEvents: 'all',
+                          boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
                         }}
                         onPointerDown={e => startInteract(e, pi.id, 'rotate')}
                       >↻</div>
-                      {/* Delete button — top-right */}
+                      {/* Delete button — top-right (AC1) */}
                       <div
                         title="Delete"
                         style={{
-                          position: 'absolute', top: -8, right: -8,
-                          width: 16, height: 16, background: '#e42727',
+                          position: 'absolute', top: -10, right: -10,
+                          width: 20, height: 20, background: '#e42727',
                           borderRadius: '50%', cursor: 'pointer',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: 10, color: '#fff', fontWeight: 700, lineHeight: 1,
+                          fontSize: 12, color: '#fff', fontWeight: 700, lineHeight: 1,
+                          pointerEvents: 'all',
+                          boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
                         }}
                         onPointerDown={e => {
                           e.stopPropagation()
@@ -1231,12 +1307,11 @@ function EditPage() {
                           setTimeout(() => saveSnapshotRef.current(next), 0)
                         }}
                       >×</div>
-                    </>
+                    </div>
                   )}
-                </div>
+                </React.Fragment>
               )
             })}
-            </div>
           </div>
 
           {canvasError && (
