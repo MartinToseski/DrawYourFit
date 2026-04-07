@@ -305,14 +305,14 @@ a {
 }
 
 .button {
-  padding: 14px 22px;
+  padding: 15px 24px;
   border-radius: var(--radius-pill);
   font-weight: 600;
   border: 1px solid var(--line);
 }
 
 .page-actions .button {
-  width: 180px;
+  width: 188px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
