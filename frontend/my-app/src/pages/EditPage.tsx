@@ -1293,7 +1293,7 @@ function EditPage() {
       </section>
 
       {/* ── Page actions ── */}
-      <div className="page-actions">
+      <div className="page-actions page-actions-right">
         <button
           type="button"
           className="button button-primary"
