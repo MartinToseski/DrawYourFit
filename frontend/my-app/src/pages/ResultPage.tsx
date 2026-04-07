@@ -336,9 +336,6 @@ function ResultPage() {
         <Link to="/edit" className="button button-secondary">
           Back to edit
         </Link>
-        <Link to="/" className="button button-primary">
-          Back to home
-        </Link>
       </div>
     </main>
   )
