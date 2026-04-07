@@ -316,6 +316,7 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-size: 17px;
 }
 
 .button-primary {
