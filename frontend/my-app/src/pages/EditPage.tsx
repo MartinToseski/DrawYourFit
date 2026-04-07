@@ -50,39 +50,39 @@ const templates = [
     image: '/templates/tshirt.png',
     subtypes: [
       { id: 'crew-neck-tshirt', name: 'Crew Neck T-Shirt', image: '/templates/tshirt.png', mask: '/masks/crew-neck-t-shirt-mask.png' },
-      { id: 'v-neck-tshirt', name: 'V-Neck T-Shirt', image: '/templates/v-neck-tshirt.png', mask: '/masks/v-neck-tshirt-mask.png' },
+      { id: 'v-neck-tshirt', name: 'V-Neck T-Shirt', image: '/templates/v-neck-tshirt.png', mask: null },
     ],
   },
   {
     id: 'shirt',
     name: 'Shirt',
     image: '/templates/polo-shirt.png',
-    subtypes: [{ id: 'polo-shirt', name: 'Polo Shirt', image: '/templates/polo-shirt.png', mask: 'masks/polo-shirt-mask.png' }],
+    subtypes: [{ id: 'polo-shirt', name: 'Polo Shirt', image: '/templates/polo-shirt.png', mask: null }],
   },
   {
     id: 'long-sleeve',
     name: 'Long-sleeve',
     image: '/templates/long-sleeve.png',
     subtypes: [
-      { id: 'crew-neck-long-sleeve', name: 'Crew Neck Long-sleeve', image: '/templates/long-sleeve.png', mask: 'masks/crew-neck-long-sleeve-mask.png' },
-      { id: 'v-neck-long-sleeve', name: 'V-Neck Long-sleeve', image: '/templates/v-neck-long-sleeve.png', mask: 'masks/v-neck-long-sleeve-mask.png' },
-      { id: 'zip-jacket', name: 'Zip Jacket', image: '/templates/zip-jacket.jpg', mask: 'masks/zip-jacket-mask.png' },
+      { id: 'crew-neck-long-sleeve', name: 'Crew Neck Long-sleeve', image: '/templates/long-sleeve.png', mask: null },
+      { id: 'v-neck-long-sleeve', name: 'V-Neck Long-sleeve', image: '/templates/v-neck-long-sleeve.png', mask: null },
+      { id: 'zip-jacket', name: 'Zip Jacket', image: '/templates/zip-jacket.jpg', mask: null },
     ],
   },
   {
     id: 'sweater',
     name: 'Sweater',
     image: '/templates/sweater.jpg',
-    subtypes: [{ id: 'crew-neck-sweater', name: 'Crew Neck Sweater', image: '/templates/sweater.jpg', mask: 'masks/crew-neck-sweater-mask.png' }],
+    subtypes: [{ id: 'crew-neck-sweater', name: 'Crew Neck Sweater', image: '/templates/sweater.jpg', mask: null }],
   },
   {
     id: 'pants',
     name: 'Pants',
     image: '/templates/pants.jpg',
     subtypes: [
-      { id: 'straight-leg-pants', name: 'Straight-Leg Pants', image: '/templates/pants.jpg', mask: 'masks/straight-leg-pants-mask.png' },
-      { id: 'wide-leg-pants', name: 'Wide-Leg Pants', image: '/templates/wide-leg-pants.jpg', mask: 'masks/wide-leg-pants-mask.png' },
-      { id: 'tapered-pants', name: 'Tapered Pants', image: '/templates/tapered-pants.jpg', mask: 'masks/tapered-leg-pants-mask.png' },
+      { id: 'straight-leg-pants', name: 'Straight-Leg Pants', image: '/templates/pants.jpg', mask: null },
+      { id: 'wide-leg-pants', name: 'Wide-Leg Pants', image: '/templates/wide-leg-pants.jpg', mask: null },
+      { id: 'tapered-pants', name: 'Tapered Pants', image: '/templates/tapered-pants.jpg', mask: null },
     ],
   },
   {
@@ -90,9 +90,9 @@ const templates = [
     name: 'Dress',
     image: '/templates/dress.jpg',
     subtypes: [
-      { id: 'short-sleeve-dress', name: 'Short-Sleeve Dress', image: '/templates/dress.jpg', mask: 'masks/short-sleeve-dress-mask.png' },
-      { id: 'ruffle-dress', name: 'Ruffle Dress', image: '/templates/ruffle-dress.jpg', mask: 'masks/ruffle-dress-mask.png' },
-      { id: 'halter-maxi-dress', name: 'Halter Maxi Dress', image: '/templates/halter-maxi-dress.jpg', mask: 'masks/halter-maxi-dress-mask.png' },
+      { id: 'short-sleeve-dress', name: 'Short-Sleeve Dress', image: '/templates/dress.jpg', mask: null },
+      { id: 'ruffle-dress', name: 'Ruffle Dress', image: '/templates/ruffle-dress.jpg', mask: null },
+      { id: 'halter-maxi-dress', name: 'Halter Maxi Dress', image: '/templates/halter-maxi-dress.jpg', mask: null },
     ],
   },
 ]
@@ -177,7 +177,7 @@ function Tooltip({ label, children }: { label: string; children: React.ReactNode
 }
 
 // COLOR WHEEL
-function ColorPicker({ color, onChange, disabled }: { color: string; onChange: (c: string) => void; disabled?: boolean }) {
+function ColorPicker({ color, onChange }: { color: string; onChange: (c: string) => void }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -194,19 +194,17 @@ function ColorPicker({ color, onChange, disabled }: { color: string; onChange: (
       <Tooltip label="Pick colour">
         <button
           type="button"
-          onClick={() => { if (!disabled) setOpen(o => !o) }}
-          disabled={disabled}
+          onClick={() => setOpen(o => !o)}
           style={{
             width: '34px',
             height: '34px',
             borderRadius: '50%',
             border: '2px solid var(--line)',
             background: color,
-            cursor: disabled ? 'not-allowed' : 'pointer',
+            cursor: 'pointer',
             padding: 0,
             boxShadow: '0 0 0 2px #fff inset',
             flexShrink: 0,
-            opacity: disabled ? 0.45 : 1,
           }}
           aria-label="Open colour picker"
         />
@@ -508,7 +506,6 @@ function EditPage() {
 
   const startDraw = (e: React.MouseEvent | React.TouchEvent) => {
     e.preventDefault()
-    if (isSubmitting) return
     if (!selectedTemplateId) {
       setToast('Please select a template first.')
       return
@@ -609,7 +606,6 @@ function EditPage() {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (isSubmitting) return
       const mod = e.ctrlKey || e.metaKey
       if (mod && e.key === 'z' && !e.shiftKey) { e.preventDefault(); undo() }
       if (mod && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) { e.preventDefault(); redo() }
@@ -624,12 +620,11 @@ function EditPage() {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [undo, redo, isSubmitting])
+  }, [undo, redo])
 
 // PASTE IMAGES
   useEffect(() => {
     const handler = async (e: ClipboardEvent) => {
-      if (isSubmitting) return
       const items = e.clipboardData?.items
       if (!items) return
       for (const item of Array.from(items)) {
@@ -683,7 +678,7 @@ function EditPage() {
     }
     window.addEventListener('paste', handler)
     return () => window.removeEventListener('paste', handler)
-  }, [isSubmitting])
+  }, [])
 
   /** Flatten all pasted images onto the canvas (called before submit) */
   const compositeImages = useCallback((): Promise<void> => {
@@ -898,7 +893,6 @@ function EditPage() {
                   type="button"
                   className="template-item"
                   aria-pressed={isSelected}
-                  disabled={isSubmitting}
                   onClick={() => {
                     setSelectedTemplateId(item.id)
                     setSelectedSubtypeId(null)
@@ -939,7 +933,6 @@ function EditPage() {
                       type="button"
                       className="template-item"
                       aria-pressed={isSelected}
-                      disabled={isSubmitting}
                       onClick={() => setSelectedSubtypeId(subtype.id)}
                       style={{
                         border: isSelected ? '2px solid #e42727' : undefined,
@@ -977,7 +970,6 @@ function EditPage() {
                 type="button"
                 className={`toolbar-btn${tool === 'pen' ? ' active' : ''}`}
                 onClick={() => setTool('pen')}
-                disabled={isSubmitting}
               >✏️ Pen</button>
             </Tooltip>
 
@@ -986,7 +978,6 @@ function EditPage() {
                 type="button"
                 className={`toolbar-btn${tool === 'eraser' ? ' active' : ''}`}
                 onClick={() => setTool('eraser')}
-                disabled={isSubmitting}
               >🧽 Eraser</button>
             </Tooltip>
 
@@ -999,7 +990,6 @@ function EditPage() {
                     className={`toolbar-btn${brushSize === s ? ' active' : ''}`}
                     style={{ padding: '6px 8px' }}
                     onClick={() => setBrushSize(s)}
-                    disabled={isSubmitting}
                     aria-label={`Brush size ${s}`}
                   >
                     <span
@@ -1012,7 +1002,7 @@ function EditPage() {
             </div>
 
             {/* Color picker */}
-            <ColorPicker color={drawColor} onChange={setDrawColor} disabled={isSubmitting} />
+            <ColorPicker color={drawColor} onChange={setDrawColor} />
 
             <div style={{ marginLeft: 'auto', display: 'flex', gap: '6px' }}>
               <Tooltip label="Undo (Ctrl+Z)">
@@ -1020,7 +1010,7 @@ function EditPage() {
                   type="button"
                   className="toolbar-btn"
                   onClick={undo}
-                  disabled={historyIndex <= 0 || isSubmitting}
+                  disabled={historyIndex <= 0}
                   aria-label="Undo"
                 >↩ Undo</button>
               </Tooltip>
@@ -1030,7 +1020,7 @@ function EditPage() {
                   type="button"
                   className="toolbar-btn"
                   onClick={redo}
-                  disabled={historyIndex >= history.length - 1 || isSubmitting}
+                  disabled={historyIndex >= history.length - 1}
                   aria-label="Redo"
                 >↪ Redo</button>
               </Tooltip>
@@ -1040,7 +1030,6 @@ function EditPage() {
                   type="button"
                   className="toolbar-btn"
                   onClick={clear}
-                  disabled={isSubmitting}
                   aria-label="Clear canvas"
                 >🗑 Clear</button>
               </Tooltip>
@@ -1064,15 +1053,6 @@ function EditPage() {
             onPointerUp={onPointerUp}
 
           >
-            {/* Block all canvas interaction while submitting */}
-            {isSubmitting && (
-              <div style={{
-                position: 'absolute',
-                inset: 0,
-                zIndex: 50,
-                cursor: 'wait',
-              }} />
-            )}
             {/* Template ghost image */}
             {previewImage && (
               <img
@@ -1278,7 +1258,6 @@ function EditPage() {
                 name="gender"
                 value={g}
                 checked={gender === g}
-                disabled={isSubmitting}
                 onChange={() => setGender(g)}
               />
               {g.charAt(0).toUpperCase() + g.slice(1)}
@@ -1295,7 +1274,6 @@ function EditPage() {
                 name="size"
                 value={s}
                 checked={size === s}
-                disabled={isSubmitting}
                 onChange={() => setSize(s)}
               />
               {s}
@@ -1307,7 +1285,6 @@ function EditPage() {
               name="size"
               value=""
               checked={size === ''}
-              disabled={isSubmitting}
               onChange={() => setSize('')}
             />
             Any

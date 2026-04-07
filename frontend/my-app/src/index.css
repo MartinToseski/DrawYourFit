@@ -300,11 +300,6 @@ a {
   margin-top: 4px;
 }
 
-.page-actions-right {
-  justify-content: flex-end;
-  align-items: center;
-}
-
 .button {
   padding: 14px 22px;
   border-radius: var(--radius-pill);
@@ -371,10 +366,6 @@ a {
 
   .page-actions {
     flex-direction: column;
-  }
-
-  .page-actions-right {
-    align-items: flex-end;
   }
 
   .button {
