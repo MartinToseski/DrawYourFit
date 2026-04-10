@@ -1,7 +1,7 @@
 import pytest
 from PIL import Image
 import io
-
+# TEST
 @pytest.fixture
 def valid_clothing_data():
     return {
