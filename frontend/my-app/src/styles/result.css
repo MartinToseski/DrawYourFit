@@ -241,9 +241,8 @@
 .result-page {
   margin: 8px auto;
   gap: 10px;
-  min-height: 0;
-  height: calc(100vh - 165px);
-  overflow: hidden;
+  min-height: calc(100vh - 165px);
+  overflow: visible;
 }
 
 .result-page .result-layout {
