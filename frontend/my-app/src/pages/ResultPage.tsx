@@ -75,6 +75,20 @@ const allItems: ResultItem[] = Array.from({ length: 34 }, (_, index) => {
   }
 })
 
+const controlStyle = {
+  height: '40px',
+  padding: '8px 12px',
+  backgroundColor: '#ffffff',
+  border: '1px solid #d1d5db',
+  borderRadius: '8px',
+  fontSize: '14px',
+  fontFamily: 'inherit',
+  width: '100%',
+  boxSizing: 'border-box' as const,
+  appearance: 'none' as const,
+  WebkitAppearance: 'none' as const,
+};
+
 function ResultPage() {
   const [sizeFilter, setSizeFilter] = useState<string>('All')
   const [minPriceInput, setMinPriceInput] = useState<string>('0')
@@ -190,7 +204,15 @@ function ResultPage() {
           <div className="result-controls" aria-label="Filters and sorting controls">
             <label>
               Size
-              <select value={sizeFilter} onChange={(event) => setSizeFilter(event.target.value)}>
+              <select value={sizeFilter}
+              onChange={(event) => setSizeFilter(event.target.value)}
+              style={{
+                  ...controlStyle,
+                  backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
+                  backgroundRepeat: 'no-repeat',
+                  backgroundPosition: 'right 10px center',
+                  paddingRight: '30px'
+                }}>
                 <option value="All">All</option>
                 {uniqueValues.sizes.map((size) => (
                   <option key={size} value={size}>
@@ -205,6 +227,7 @@ function ResultPage() {
               <input
                 type="text"
                 inputMode="numeric"
+                style={controlStyle}
                 value={minPriceInput}
                 onChange={(event) => setMinPriceInput(event.target.value.replace(/[^\d]/g, ''))}
               />
@@ -215,6 +238,7 @@ function ResultPage() {
               <input
                 type="text"
                 inputMode="numeric"
+                style={controlStyle}
                 value={maxPriceInput}
                 onChange={(event) => setMaxPriceInput(event.target.value.replace(/[^\d]/g, ''))}
               />
@@ -222,7 +246,15 @@ function ResultPage() {
 
             <label>
               Colour
-              <select value={colourFilter} onChange={(event) => setColourFilter(event.target.value)}>
+              <select value={colourFilter}
+              onChange={(event) => setColourFilter(event.target.value)}
+              style={{
+                  ...controlStyle,
+                  backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
+                  backgroundRepeat: 'no-repeat',
+                  backgroundPosition: 'right 10px center',
+                  paddingRight: '30px'
+                }}>
                 <option value="All">All</option>
                 {uniqueValues.colours.map((colour) => (
                   <option key={colour} value={colour}>
@@ -234,7 +266,15 @@ function ResultPage() {
 
             <label>
               Brand
-              <select value={brandFilter} onChange={(event) => setBrandFilter(event.target.value)}>
+              <select value={brandFilter}
+              onChange={(event) => setBrandFilter(event.target.value)}
+              style={{
+                  ...controlStyle,
+                  backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
+                  backgroundRepeat: 'no-repeat',
+                  backgroundPosition: 'right 10px center',
+                  paddingRight: '30px'
+                }}>
                 <option value="All">All</option>
                 {uniqueValues.brands.map((brand) => (
                   <option key={brand} value={brand}>
@@ -249,7 +289,13 @@ function ResultPage() {
               <select
                 value={materialFilter}
                 onChange={(event) => setMaterialFilter(event.target.value)}
-              >
+              style={{
+                  ...controlStyle,
+                  backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
+                  backgroundRepeat: 'no-repeat',
+                  backgroundPosition: 'right 10px center',
+                  paddingRight: '30px'
+                }}>
                 <option value="All">All</option>
                 {uniqueValues.materials.map((material) => (
                   <option key={material} value={material}>
@@ -264,7 +310,13 @@ function ResultPage() {
               <select
                 value={sortOption}
                 onChange={(event) => setSortOption(event.target.value as SortOption)}
-              >
+              style={{
+                  ...controlStyle,
+                  backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
+                  backgroundRepeat: 'no-repeat',
+                  backgroundPosition: 'right 10px center',
+                  paddingRight: '30px'
+                }}>
                 {sortOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
