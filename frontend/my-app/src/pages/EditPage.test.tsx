@@ -101,4 +101,33 @@ describe('EditPage', () => {
       const toastMessage = await screen.findByText(/⚠️ Please draw something on the canvas before submitting./i)
       expect(toastMessage).toBeInTheDocument()
     })
+
+    it('updates the color when a preset swatch is clicked', async () => {
+      const user = userEvent.setup()
+      renderEditPage()
+
+      const pickerBtn = screen.getByRole('button', { name: /open colour picker/i });
+
+      await user.click(pickerBtn);
+
+      const redSwatch = screen.getByRole('button', { name: /#e42727/i });
+      await user.click(redSwatch);
+
+      expect(pickerBtn).toHaveStyle({ background: '#e42727' });
+    });
+
+    it('updates the color when selecting a shade from the horizontal color bar', async () => {
+      const user = userEvent.setup()
+      renderEditPage()
+
+      const pickerBtn = screen.getByRole('button', { name: /open colour picker/i });
+      await user.click(pickerBtn);
+
+      const colorBar = screen.getByLabelText(/Custom color picker/i, { selector: 'input' });
+
+      const newShade = '#013220';
+      fireEvent.input(colorBar, { target: { value: newShade } });
+
+      expect(pickerBtn).toHaveStyle({ background: newShade });
+    });
 })

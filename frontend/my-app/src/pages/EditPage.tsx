@@ -229,6 +229,7 @@ function ColorPicker({ color, onChange }: { color: string; onChange: (c: string)
             <input
               type="color"
               value={color}
+              aria-label="Custom color picker"
               onChange={e => onChange(e.target.value)}
               style={{ width: '100%', height: '40px', border: 'none', cursor: 'pointer', borderRadius: '8px' }}
             />
