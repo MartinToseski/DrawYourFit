@@ -1143,6 +1143,8 @@ function EditPage() {
 
             <canvas
               ref={canvasRef}
+              role="img"
+              aria-label="Design canvas"
               style={{ display: 'block', width: '100%', height: '100%', touchAction: 'none',
                 cursor: !selectedTemplateId ? 'not-allowed' : tool === 'eraser' ? 'none' : 'crosshair' }}
               onMouseDown={e => { deselectAll(); startDraw(e) }}
