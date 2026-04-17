@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BrowserRouter } from 'react-router-dom'
 import EditPage from './EditPage'
@@ -114,7 +114,7 @@ describe('EditPage', () => {
       await user.click(redSwatch);
 
       expect(pickerBtn).toHaveStyle({ background: '#e42727' });
-    });
+    })
 
     it('updates the color when selecting a shade from the horizontal color bar', async () => {
       const user = userEvent.setup()
@@ -129,5 +129,18 @@ describe('EditPage', () => {
       fireEvent.input(colorBar, { target: { value: newShade } });
 
       expect(pickerBtn).toHaveStyle({ background: newShade });
-    });
+    })
+
+    it('displays subcategories when a main template category is clicked', async () => {
+      const user = userEvent.setup()
+      renderEditPage()
+
+      const tshirtCategory = screen.getByRole('button', { name: /t-shirt/i });
+      await user.click(tshirtCategory);
+
+      const crewNeckBtn = await screen.findByRole('button', { name: /crew neck/i });
+      expect(crewNeckBtn).toBeInTheDocument();
+
+      expect(screen.queryByRole('button', { name: /canvas tote/i })).not.toBeInTheDocument();
+    })
 })
