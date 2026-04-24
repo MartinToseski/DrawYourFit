@@ -808,22 +808,19 @@ function EditPage() {
       // Flatten any interactive overlay images onto the canvas first
       await compositeImages()
 
-      // Convert canvas to base64
-      const image_base64 = canvas.toDataURL('image/png').split(',')[1]
-      const garment_type = activeTemplate!.name
-      const garment_subtype = activeSubtype?.name ?? undefined
+      const dataUrl = canvas.toDataURL('image/png');
+      const response = await fetch(dataUrl);
+      const blob = await response.blob();
+      const formData = new FormData();
+      formData.append('image', blob, 'drawing.png');
+      formData.append('clothing_type', activeTemplate!.name);
+      formData.append('gender', gender || '');
+      formData.append('size', size || '');
 
-      const res = await fetch('/api/run-pipeline/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          image_base64,
-          garment_type,
-          garment_subtype: garment_subtype ?? null,
-          gender: gender || null,
-          size: size || null,
-        }),
-      })
+      const res = await fetch('/api/submit/', {
+          method: 'POST',
+          body: formData,
+      });
 
       if (!res.ok) {
         let errMsg = `Server error (${res.status})`
