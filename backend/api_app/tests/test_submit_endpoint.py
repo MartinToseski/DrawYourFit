@@ -20,7 +20,7 @@ class DummyPipelineResult:
 class SubmitEndpointTests(TestCase):
     def setUp(self):
         self.client = APIClient()
-        self.url = "/submit/"
+        self.url = "/api/submit/"
 
     @patch("api_app.views.run_pipeline")
     def test_submit_accepts_required_fields_and_calls_pipeline(self, mock_run_pipeline):
