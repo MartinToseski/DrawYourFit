@@ -3,9 +3,9 @@ import base64
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-
+from .models import Product
 from .services.pipeline_service import run_pipeline
-from .serializers import RunPipelineSerializer, SubmitSerializer
+from .serializers import RunPipelineSerializer, SubmitSerializer, ProductSerializer
 
 
 class RunPipelineAPIView(APIView):
@@ -61,3 +61,39 @@ class SubmitAPIView(APIView):
                 {"error": str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
+
+class ProductListAPIView(APIView):
+    def get(self, request):
+        limit = request.query_params.get("limit", "20")
+
+        try:
+            limit_value = max(1, min(int(limit), 100))
+        except (TypeError, ValueError):
+            limit_value = 20
+
+        queryset = Product.objects.prefetch_related("sizes", "colours").order_by("-created_at")[:limit_value]
+
+        payload = []
+        for product in queryset:
+            payload.append({
+                "id": product.id,
+                "brand": product.brand,
+                "product_name": product.product_name,
+                "garment_type": product.garment_type,
+                "garment_subtype": product.garment_subtype,
+                "gender": product.gender,
+                "material": product.material,
+                "price_amount": product.price_amount,
+                "price_currency": product.price_currency,
+                "sale_amount": product.sale_amount,
+                "retailer": product.retailer,
+                "product_url": product.product_url,
+                "image_url": product.image_url,
+                "created_at": product.created_at,
+                "sizes": [{"size": size.size} for size in product.sizes.all()],
+                "colours": [{"name": colour.name, "hex": colour.hex} for colour in product.colours.all()],
+            })
+
+        serializer = ProductSerializer(payload, many=True)
+        return Response({"count": len(serializer.data), "results": serializer.data}, status=status.HTTP_200_OK)
