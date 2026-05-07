@@ -2,7 +2,7 @@ import requests
 import base64
 import os
 
-image_path = "tests/tsirt_test.jpeg"
+image_path = "tests/test_images/tsirt_test.jpeg"
 
 if not os.path.exists(image_path):
     print(f"Error: Could not find {image_path}.")
