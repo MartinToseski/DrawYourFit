@@ -65,24 +65,24 @@ If you'd like, I can insert the exact scraper script path into this README — t
 poetry install --no-root
 ```
 
-2. Run the scraper management command (Django):
+2. Run the retailer scraper management command (Django):
 
 ```bash
 # Using Poetry
-poetry run python manage.py scrape
+poetry run python manage.py scrape_products --retailer Lyst --url https://www.lyst.com/products/...
 
 # Or with an activated venv
-python manage.py scrape
+python manage.py scrape_products --retailer Lyst --url https://www.lyst.com/products/...
 ```
 
-This command fetches sample posts and writes them to `data.json` in the project root.
+This command scrapes retailer product pages and stores the results in the database.
 
-3. Start the Django server and view results in a browser or via curl:
+3. Start the Django server and view scraped products via the API:
 
 ```bash
 poetry run python manage.py runserver
-# Open in browser:
-# http://127.0.0.1:8000/api/scraped-results/
+# Open in browser or via curl:
+# http://127.0.0.1:8000/api/products/
 ```
 
 If you want me to change the scraper to target a different site or store results in the database, tell me the target and storage preference.

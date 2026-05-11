@@ -4,13 +4,10 @@ Usage: python manage.py scrape_products --retailer Lyst --url https://www.lyst.c
 """
 
 from django.core.management.base import BaseCommand, CommandError
-from django.utils.text import slugify
-import sys
 import logging
 
 from api_app.scraper_integration import (
     ScraperDatabaseIntegration,
-    RetailerProductSync,
 )
 from backend_api.scraper_service import ScraperFactory
 
