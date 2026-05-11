@@ -1,6 +1,4 @@
 import base64
-import json
-from pathlib import Path
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -30,6 +28,8 @@ class FashionEmbedView(APIView):
             return Response({"embedding": embedding}, status=status.HTTP_200_OK)
         except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
 class RunPipelineAPIView(APIView):
     def post(self, request):
         serializer = RunPipelineSerializer(data=request.data)
@@ -121,18 +121,3 @@ class ProductListAPIView(APIView):
 
         serializer = ProductSerializer(payload, many=True)
         return Response({"count": len(serializer.data), "results": serializer.data}, status=status.HTTP_200_OK)
-
-
-class ScrapedResultsView(APIView):
-    def get(self, request):
-        base = Path(__file__).resolve().parent.parent
-        data_file = base / 'data.json'
-        if not data_file.exists():
-            return Response({"error": "No scraped data found. Run `python manage.py scrape`."}, status=status.HTTP_404_NOT_FOUND)
-
-        try:
-            with data_file.open('r', encoding='utf-8') as f:
-                data = json.load(f)
-            return Response(data, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
