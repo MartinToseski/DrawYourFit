@@ -131,7 +131,6 @@ for seed in SEEDS:
                         material="Unknown",
                         price_amount=price_val,
                         price_currency=str(currency)[:10],
-                        sale_amount=None,
                         retailer=str(retailer)[:200],
                         product_url=product_url,
                         image_url=str(image_url),

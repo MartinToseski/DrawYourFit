@@ -143,14 +143,10 @@ class ZaraaScraper(WebsiteScraper):
         
         try:
             amount = float(prices[0].replace(',', '.'))
-            sale_amount = None
-            if len(prices) > 1:
-                sale_amount = float(prices[1].replace(',', '.'))
             
             return ScrapedPrice(
                 amount=amount,
-                currency="EUR",
-                sale_amount=sale_amount
+                currency="EUR"
             )
         except (ValueError, IndexError):
             logger.warning(f"Could not parse price: {price_text}")
@@ -485,18 +481,10 @@ class LystScraper(WebsiteScraper):
                 currency = "JPY"
             
             amount = float(prices[0].replace(',', '.'))
-            sale_amount = None
-            
-            # Check if there's a sale price (usually after the first price)
-            if len(prices) > 1:
-                potential_sale = float(prices[1].replace(',', '.'))
-                if potential_sale < amount:
-                    sale_amount = potential_sale
             
             return ScrapedPrice(
                 amount=amount,
-                currency=currency,
-                sale_amount=sale_amount
+                currency=currency
             )
         except (ValueError, IndexError):
             logger.warning(f"Could not parse price: {price_text}")
@@ -745,17 +733,10 @@ class ShopStyleScraper(WebsiteScraper):
                 currency = "GBP"
             
             amount = float(prices[0].replace(',', '.'))
-            sale_amount = None
-            
-            if len(prices) > 1:
-                potential_sale = float(prices[1].replace(',', '.'))
-                if potential_sale < amount:
-                    sale_amount = potential_sale
             
             return ScrapedPrice(
                 amount=amount,
-                currency=currency,
-                sale_amount=sale_amount
+                currency=currency
             )
         except (ValueError, IndexError):
             logger.warning(f"Could not parse price: {price_text}")

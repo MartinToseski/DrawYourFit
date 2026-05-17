@@ -138,7 +138,6 @@ class ScraperDatabaseIntegration:
                 'material': scraped_product.material or 'Unknown',
                 'price_amount': scraped_product.price.amount,
                 'price_currency': scraped_product.price.currency,
-                'sale_amount': scraped_product.price.sale_amount,
                 'retailer': scraped_product.retailer,
                 'image_url': scraped_product.image_url,
             }

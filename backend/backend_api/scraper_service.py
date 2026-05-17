@@ -62,20 +62,11 @@ class ScrapedPrice:
     """Represents price information"""
     amount: float
     currency: str = "EUR"
-    sale_amount: Optional[float] = None
 
     def validate(self) -> bool:
         """Validate price data"""
         if not isinstance(self.amount, (int, float)) or self.amount < 0:
             logger.warning(f"Invalid price amount: {self.amount}")
-            return False
-        if self.sale_amount is not None and (
-            not isinstance(self.sale_amount, (int, float)) or self.sale_amount < 0
-        ):
-            logger.warning(f"Invalid sale amount: {self.sale_amount}")
-            return False
-        if self.sale_amount and self.sale_amount >= self.amount:
-            logger.warning("Sale price should be less than regular price")
             return False
         return True
 
@@ -138,8 +129,10 @@ class ScrapedProduct:
         if not self.price.validate():
             errors.append("Price validation failed")
         
-        # Validate sizes (can be empty or contain valid entries)
-        if self.available_sizes:
+        # Validate sizes - must have at least one size for all garments
+        if not self.available_sizes:
+            errors.append("No sizes defined for garment")
+        else:
             for size in self.available_sizes:
                 if not isinstance(size, str) or not size.strip():
                     errors.append(f"Invalid size format: {size}")

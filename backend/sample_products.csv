@@ -1,0 +1,11 @@
+name,brand,price,currency,retailer,product_url,image_url,garment_type,gender,material,sizes
+Nike Air Force 1,Nike,89.99,USD,Nike.com,https://nike.com/products/air-force-1,https://images.nike.com/air-force-1.jpg,shoe,unisex,Leather|Canvas,6|7|8|9|10|11|12|13
+Adidas Ultraboost,Adidas,180.00,USD,Adidas.com,https://adidas.com/ultraboost,https://images.adidas.com/ultraboost.jpg,shoe,unisex,Knit|Boost,6|7|8|9|10|11|12|13
+ZARA Striped T-Shirt,ZARA,25.99,USD,ZARA,https://zara.com/striped-tshirt,https://images.zara.com/tshirt.jpg,shirt,male,Cotton,XS|S|M|L|XL|XXL
+H&M Classic Jeans,H&M,39.99,USD,H&M,https://hm.com/classic-jeans,https://images.hm.com/jeans.jpg,pants,male,Denim,28|30|32|34|36|38
+Calvin Klein Blazer,Calvin Klein,199.99,USD,Macy's,https://macys.com/calvin-klein-blazer,https://images.macys.com/blazer.jpg,jacket,female,Wool|Polyester,XS|S|M|L|XL
+Uniqlo Sweater,Uniqlo,29.99,USD,Uniqlo,https://uniqlo.com/sweater,https://images.uniqlo.com/sweater.jpg,sweater,unisex,Merino Wool,XS|S|M|L|XL|XXL
+Forever 21 Summer Dress,Forever 21,19.99,USD,Forever21,https://forever21.com/dress,https://images.f21.com/dress.jpg,dress,female,Cotton|Polyester,XS|S|M|L|XL
+Levi's 501 Jeans,Levi's,89.99,USD,Levis.com,https://levis.com/501,https://images.levis.com/501.jpg,pants,male,100% Denim,28|30|32|34|36|38|40
+Gucci Loafers,Gucci,650.00,USD,Gucci.com,https://gucci.com/loafers,https://images.gucci.com/loafers.jpg,shoe,male,Leather,6|7|8|9|10|11|12
+Patagonia Down Jacket,Patagonia,249.99,USD,Patagonia.com,https://patagonia.com/down-jacket,https://images.patagonia.com/jacket.jpg,jacket,unisex,Down,XS|S|M|L|XL|XXL
