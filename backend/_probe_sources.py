@@ -2,7 +2,6 @@ import re
 import requests
 
 urls = [
-    "https://www.lyst.com/shop/clothing/",
     "https://www.shopstyle.com/browse/womens-clothes",
     "https://www2.hm.com/en_us/women/products/dresses.html",
     "https://www.zara.com/us/en/woman-dresses-l1066.html",

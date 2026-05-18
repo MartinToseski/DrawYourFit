@@ -203,7 +203,6 @@ class RetailerProductSync:
         self.retailers = {
             'ZARA': [],
             'H&M': [],
-            'Lyst': [],
             'ShopStyle': [],
         }
     
@@ -218,8 +217,8 @@ class RetailerProductSync:
         Usage:
             sync = RetailerProductSync()
             result = sync.sync_retailer_products(
-                'Lyst',
-                ['https://www.lyst.com/products/shirt', ...]
+                'ShopStyle',
+                ['https://www.shopstyle.com/browse/product/...', ...]
             )
         """
         logger.info(f"Starting sync for {retailer}: {len(product_urls)} products")
@@ -239,7 +238,7 @@ class RetailerProductSync:
         
         Args:
             product_urls_by_retailer: {
-                'Lyst': ['url1', 'url2', ...],
+                'ShopStyle': ['url1', 'url2', ...],
                 'ShopStyle': ['url3', 'url4', ...],
                 ...
             }
@@ -281,7 +280,7 @@ class RetailerProductSync:
 
 
 # Management command to sync products
-# Usage: python manage.py scrape_products --retailer Lyst --urls url1 url2 url3
+# Usage: python manage.py scrape_products --retailer ShopStyle --urls url1 url2 url3
 
 def scrape_and_save_products(
     retailer: str,

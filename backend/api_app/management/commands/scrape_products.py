@@ -1,6 +1,7 @@
 """
 Django management command to scrape products from fashion retailers
-Usage: python manage.py scrape_products --retailer Lyst --url https://www.lyst.com/products/...
+Usage: python manage.py scrape_products --retailer ShopStyle --urls https://example.com/product1 https://example.com/product2
+       python manage.py scrape_products --retailer ShopStyle --file urls.txt
 """
 
 from django.core.management.base import BaseCommand, CommandError
@@ -10,6 +11,7 @@ from api_app.scraper_integration import (
     ScraperDatabaseIntegration,
 )
 from backend_api.scraper_service import ScraperFactory
+import backend_api.scraper_implementations  # noqa: F401 - registers scraper classes
 
 logger = logging.getLogger(__name__)
 
@@ -22,20 +24,14 @@ class Command(BaseCommand):
             '--retailer',
             type=str,
             required=True,
-            help='Retailer name (e.g., Lyst, ShopStyle, ZARA, H&M)'
-        )
-        
-        parser.add_argument(
-            '--url',
-            type=str,
-            help='Single product URL to scrape'
+            help='Retailer name (e.g., ShopStyle, ZARA, H&M)'
         )
         
         parser.add_argument(
             '--urls',
             type=str,
             nargs='+',
-            help='Multiple product URLs to scrape'
+            help='Product URLs to scrape'
         )
         
         parser.add_argument(
@@ -81,13 +77,13 @@ class Command(BaseCommand):
         
         if not urls:
             self.stdout.write(
-                self.style.ERROR("No URLs provided. Use --url, --urls, or --file")
+                self.style.ERROR("No URLs provided. Use --urls or --file")
             )
             raise CommandError("No URLs to scrape")
         
         self.stdout.write(
             self.style.SUCCESS(f"Scraping {len(urls)} products from {retailer}...")
-        )
+        )s
         
         # Perform scraping
         integration = ScraperDatabaseIntegration()
@@ -103,21 +99,25 @@ class Command(BaseCommand):
         """Collect URLs from various sources"""
         urls = []
         
-        if options['url']:
-            urls.append(options['url'])
-        
         if options['urls']:
             urls.extend(options['urls'])
         
         if options['file']:
             try:
                 with open(options['file'], 'r') as f:
-                    urls.extend(line.strip() for line in f if line.strip())
+                    for line in f:
+                        cleaned = line.strip()
+                        if not cleaned or cleaned.startswith('#'):
+                            continue
+                        urls.append(cleaned)
             except FileNotFoundError:
                 self.stdout.write(
                     self.style.ERROR(f"File not found: {options['file']}")
                 )
                 raise CommandError(f"File not found: {options['file']}")
+
+        # Preserve order but avoid duplicate scrapes.
+        urls = list(dict.fromkeys(urls))
         
         return urls
     

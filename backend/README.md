@@ -69,13 +69,18 @@ poetry install --no-root
 
 ```bash
 # Using Poetry
-poetry run python manage.py scrape_products --retailer Lyst --url https://www.lyst.com/products/...
+poetry run python manage.py scrape_products --retailer ShopStyle --url https://www.shopstyle.com/browse/product/...
+
+# Or scrape a list of product URLs from a file
+poetry run python manage.py scrape_products --retailer ShopStyle --file product_urls.txt
 
 # Or with an activated venv
-python manage.py scrape_products --retailer Lyst --url https://www.lyst.com/products/...
+python manage.py scrape_products --retailer ShopStyle --url https://www.shopstyle.com/browse/product/...
 ```
 
 This command scrapes retailer product pages and stores the results in the database.
+
+The URL file should contain one product URL per line. Blank lines and lines starting with `#` are ignored.
 
 3. Start the Django server and view scraped products via the API:
 

@@ -23,7 +23,6 @@ from backend_api.scraper_service import (
 from backend_api.scraper_implementations import (
     ZaraaScraper,
     H_MScraper,
-    LystScraper,
     ShopStyleScraper,
 )
 
@@ -120,7 +119,6 @@ class TestAC2ReusableScrapers:
         
         assert "zara" in available
         assert "h&m" in available
-        assert "lyst" in available
         assert "shopstyle" in available
     
     def test_scraper_factory_get_scraper(self):
@@ -129,9 +127,9 @@ class TestAC2ReusableScrapers:
         assert isinstance(zara_scraper, ZaraaScraper)
         assert zara_scraper.name == "ZARA"
         
-        lyst_scraper = ScraperFactory.get_scraper("Lyst")
-        assert isinstance(lyst_scraper, LystScraper)
-        assert lyst_scraper.name == "Lyst"
+        shopstyle_scraper = ScraperFactory.get_scraper("ShopStyle")
+        assert isinstance(shopstyle_scraper, ShopStyleScraper)
+        assert shopstyle_scraper.name == "ShopStyle"
     
     def test_scraper_factory_unknown_retailer(self):
         """AC2: Test factory returns None for unknown retailer"""
@@ -437,16 +435,12 @@ class TestIntegration:
         expected_product = ScrapedProduct(
             name="Premium Shirt",
             brand="FashionBrand",
-            retailer="Lyst",
-            product_url="https://www.lyst.com/products/shirt",
-            image_url="https://www.lyst.com/products/shirt.jpg",
+            retailer="ZARA",
+            product_url="https://www.zara.com/us/en/shirt.html",
+            image_url="https://www.zara.com/us/en/shirt.jpg",
             clothing_type=GarmentType.SHIRT,
             gender=Gender.FEMALE,
-            price=ScrapedPrice(
-                amount=79.99,
-                currency="EUR",
-                sale_amount=59.99
-            ),
+            price=ScrapedPrice(amount=79.99, currency="EUR"),
             available_sizes=["XS", "S", "M", "L", "XL"],
             available_colours=[
                 ScrapedColour(name="Black", hex="#000000"),
@@ -455,14 +449,14 @@ class TestIntegration:
             material="Cotton 100%",
         )
         
-        with patch.object(LystScraper, 'scrape_product', return_value=expected_product):
+        with patch.object(ZaraaScraper, 'scrape_product', return_value=expected_product):
             result = service.scrape_product_with_retry(
-                "Lyst",
-                "https://www.lyst.com/products/shirt"
+                "ZARA",
+                "https://www.zara.com/us/en/shirt.html"
             )
             
             assert result is not None
             assert result.brand == "FashionBrand"
             assert result.available_sizes == ["XS", "S", "M", "L", "XL"]
-            assert result.price.amount == 99.99
+            assert result.price.amount == 79.99
             assert len(result.available_colours) == 2

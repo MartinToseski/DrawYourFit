@@ -1,0 +1,18 @@
+# One real product URL per line.
+# Blank lines and comment lines are ignored by the scraper.
+# Use one retailer section per run, matching --retailer.
+
+# ShopStyle (run with --retailer ShopStyle)
+https://www.shopstyle.com/g/women/adidas/originals-samba-og-shoes/976692057
+https://www.shopstyle.com/g/women/levi-s/ribcage-straight-ankle-jeans/957244891
+https://www.shopstyle.com/g/women/mango/oversized-knit-sweater/1001548270
+
+# ZARA (run with --retailer ZARA)
+https://www.zara.com/us/en/oversized-knit-sweater-p05536133.html
+https://www.zara.com/us/en/high-waist-jeans-p06164035.html
+https://www.zara.com/us/en/flowy-midi-dress-p09479050.html
+
+# H&M (run with --retailer H&M)
+https://www2.hm.com/en_us/productpage.1225105001.html
+https://www2.hm.com/en_us/productpage.1211296001.html
+https://www2.hm.com/en_us/productpage.1203289002.html
