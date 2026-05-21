@@ -68,14 +68,11 @@ poetry install --no-root
 2. Run the retailer scraper management command (Django):
 
 ```bash
-# Using Poetry
-poetry run python manage.py scrape_products --retailer ShopStyle --url https://www.shopstyle.com/browse/product/...
-
-# Or scrape a list of product URLs from a file
-poetry run python manage.py scrape_products --retailer ShopStyle --file product_urls.txt
+# Using Poetry (example for ZARA)
+poetry run python manage.py scrape_products --retailer ZARA --file product_urls.txt
 
 # Or with an activated venv
-python manage.py scrape_products --retailer ShopStyle --url https://www.shopstyle.com/browse/product/...
+python manage.py scrape_products --retailer ZARA --file product_urls.txt
 ```
 
 This command scrapes retailer product pages and stores the results in the database.

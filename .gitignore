@@ -72,3 +72,8 @@ build/
 test_drawing.png
 backend/backend_api/run_tests.py
 encoded-20260324185329.txt
+
+# Images dataset - do NOT commit the 8GB dataset
+images.csv
+/data/images.csv
+/archive/images.csv
