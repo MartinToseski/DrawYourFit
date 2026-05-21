@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS images (
     image       UUID PRIMARY KEY,
     sender_id   INTEGER NOT NULL,
     label       TEXT,
-    kids        BOOLEAN DEFAULT FALSE
+    kids        BOOLEAN DEFAULT FALSE,
+    faiss_index  INTEGER UNIQUE
 );
 
 -- ============================================================
@@ -23,6 +24,7 @@ CREATE TABLE IF NOT EXISTS images (
 CREATE INDEX IF NOT EXISTS idx_images_sender_id ON images (sender_id);
 CREATE INDEX IF NOT EXISTS idx_images_label     ON images (label);
 CREATE INDEX IF NOT EXISTS idx_images_kids      ON images (kids);
+CREATE INDEX IF NOT EXISTS idx_images_faiss     ON images (faiss_index);
 
 -- ============================================================
 -- 4. LOAD THE CSV
