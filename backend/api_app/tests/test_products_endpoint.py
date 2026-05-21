@@ -19,8 +19,8 @@ class ProductsEndpointTests(TestCase):
             price_amount=89.99,
             price_currency="EUR",
             sale_amount=None,
-            retailer="Lyst",
-            product_url="https://example.com/product/1",
+            retailer="ZARA",
+            product_url="https://www.zara.com/product/1",
             image_url="https://example.com/image.jpg",
         )
         Size.objects.create(product=self.product, size="M")
@@ -33,6 +33,6 @@ class ProductsEndpointTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 1)
         self.assertEqual(response.data["results"][0]["product_name"], "Demo Jacket")
-        self.assertEqual(response.data["results"][0]["retailer"], "Lyst")
+        self.assertEqual(response.data["results"][0]["retailer"], "ZARA")
         self.assertEqual(response.data["results"][0]["sizes"][0]["size"], "M")
         self.assertEqual(response.data["results"][0]["colours"][0]["name"], "Black")

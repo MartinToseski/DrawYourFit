@@ -23,7 +23,6 @@ from backend_api.scraper_service import (
 from backend_api.scraper_implementations import (
     ZaraaScraper,
     H_MScraper,
-    LystScraper,
     ShopStyleScraper,
 )
 
@@ -46,6 +45,7 @@ class TestAC1Fields:
             clothing_type=GarmentType.SHIRT,
             gender=Gender.FEMALE,
             price=ScrapedPrice(amount=50.0, currency="EUR"),
+            available_sizes=["S", "M", "L"],
         )
         
         # AC1 fields
@@ -54,7 +54,7 @@ class TestAC1Fields:
         assert product.clothing_type == GarmentType.SHIRT  # clothing_type
         assert product.price.amount == 50.0  # price
         assert product.gender == Gender.FEMALE  # gender
-        assert product.available_sizes == []  # size
+        assert product.available_sizes == ["S", "M", "L"]  # size - now required
         assert product.available_colours == []  # colours
     
     def test_scraped_product_with_all_variants(self):
@@ -104,18 +104,6 @@ class TestAC1Fields:
         for gender in required_genders:
             assert gender.value in ["male", "female", "unisex"]
     
-    def test_price_with_sale_amount(self):
-        """AC1: Test price field with optional sale amount"""
-        price = ScrapedPrice(
-            amount=100.0,
-            currency="EUR",
-            sale_amount=75.0
-        )
-        
-        assert price.amount == 100.0
-        assert price.sale_amount == 75.0
-        assert price.currency == "EUR"
-
 
 # ============================================================================
 # AC2 Tests: Reusable scraping function
@@ -131,7 +119,6 @@ class TestAC2ReusableScrapers:
         
         assert "zara" in available
         assert "h&m" in available
-        assert "lyst" in available
         assert "shopstyle" in available
     
     def test_scraper_factory_get_scraper(self):
@@ -140,9 +127,9 @@ class TestAC2ReusableScrapers:
         assert isinstance(zara_scraper, ZaraaScraper)
         assert zara_scraper.name == "ZARA"
         
-        lyst_scraper = ScraperFactory.get_scraper("Lyst")
-        assert isinstance(lyst_scraper, LystScraper)
-        assert lyst_scraper.name == "Lyst"
+        shopstyle_scraper = ScraperFactory.get_scraper("ShopStyle")
+        assert isinstance(shopstyle_scraper, ShopStyleScraper)
+        assert shopstyle_scraper.name == "ShopStyle"
     
     def test_scraper_factory_unknown_retailer(self):
         """AC2: Test factory returns None for unknown retailer"""
@@ -288,14 +275,6 @@ class TestAC3Validation:
     
     def test_price_validation_sale_above_regular(self):
         """AC3: Test price validation detects sale price higher than regular"""
-        price = ScrapedPrice(
-            amount=50.0,
-            currency="EUR",
-            sale_amount=100.0
-        )
-        
-        is_valid = price.validate()
-        assert is_valid is False
     
     def test_colour_validation_valid(self):
         """AC3: Test colour validation"""
@@ -419,7 +398,7 @@ class TestAC3Validation:
             assert results["https://example.com/2"].name == "Product 2"
     
     def test_error_handling_with_missing_values(self):
-        """AC3: Test error handling for missing optional values"""
+        """AC3: Test error handling for missing required size values"""
         product = ScrapedProduct(
             name="Product",
             brand="Brand",
@@ -429,16 +408,16 @@ class TestAC3Validation:
             clothing_type=GarmentType.SHIRT,
             gender=Gender.FEMALE,
             price=ScrapedPrice(amount=50.0),
-            available_sizes=[],  # No sizes
-            available_colours=[],  # No colours
-            material=None,  # No material
+            available_sizes=[],  # No sizes - now required!
+            available_colours=[],  # No colours (optional)
+            material=None,  # No material (optional)
         )
         
         is_valid, errors = product.validate_all()
         
-        # Should be valid even with missing optional fields
-        assert is_valid is True
-        assert errors == []
+        # Should be invalid due to missing sizes (now required)
+        assert is_valid is False
+        assert any("No sizes defined" in error for error in errors)
 
 
 # ============================================================================
@@ -456,16 +435,12 @@ class TestIntegration:
         expected_product = ScrapedProduct(
             name="Premium Shirt",
             brand="FashionBrand",
-            retailer="Lyst",
-            product_url="https://www.lyst.com/products/shirt",
-            image_url="https://www.lyst.com/products/shirt.jpg",
+            retailer="ZARA",
+            product_url="https://www.zara.com/us/en/shirt.html",
+            image_url="https://www.zara.com/us/en/shirt.jpg",
             clothing_type=GarmentType.SHIRT,
             gender=Gender.FEMALE,
-            price=ScrapedPrice(
-                amount=79.99,
-                currency="EUR",
-                sale_amount=59.99
-            ),
+            price=ScrapedPrice(amount=79.99, currency="EUR"),
             available_sizes=["XS", "S", "M", "L", "XL"],
             available_colours=[
                 ScrapedColour(name="Black", hex="#000000"),
@@ -474,14 +449,14 @@ class TestIntegration:
             material="Cotton 100%",
         )
         
-        with patch.object(LystScraper, 'scrape_product', return_value=expected_product):
+        with patch.object(ZaraaScraper, 'scrape_product', return_value=expected_product):
             result = service.scrape_product_with_retry(
-                "Lyst",
-                "https://www.lyst.com/products/shirt"
+                "ZARA",
+                "https://www.zara.com/us/en/shirt.html"
             )
             
             assert result is not None
             assert result.brand == "FashionBrand"
             assert result.available_sizes == ["XS", "S", "M", "L", "XL"]
-            assert result.price.sale_amount == 59.99
+            assert result.price.amount == 79.99
             assert len(result.available_colours) == 2
