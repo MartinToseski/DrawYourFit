@@ -9,7 +9,7 @@ from rest_framework.parsers import MultiPartParser, FormParser
 
 from .models import Product
 from .serializers import SubmitSerializer, ProductSerializer
-from ..vector_search import FashionIndexer
+from vector_search import FashionIndexer
 from .services.fashion_clip_service import FashionCLIPService
 
 indexer = FashionIndexer()
