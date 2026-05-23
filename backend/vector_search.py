@@ -5,6 +5,7 @@ import base64
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from api_app.services.fashion_clip_service import FashionCLIPService
+from PIL import Image
 
 INDEX_FILE = "fashion_index.faiss"
 
@@ -50,10 +51,8 @@ class FashionIndexer:
                             print(f"Warning: Image file not found for UUID {image_uuid}. Skipping.")
                             continue
 
-                    with open(img_path, "rb") as image_file:
-                        base64_string = base64.b64encode(image_file.read()).decode('utf-8')
-
-                    vector = self.clip_service.get_embedding(base64_string)
+                    image = Image.open(img_path).convert("RGB")
+                    vector = self.clip_service.get_embedding(image)
 
                     if any(v != 0 for v in vector):
                         embeddings.append(np.array(vector).astype('float32'))
