@@ -52,7 +52,12 @@ OPTIONS FOR GETTING REAL PRODUCT DATA:
    This creates 1000 products with proper data structure.
    Perfect for development/testing.
 
-3. FIND REAL DATA
+3. SCRAPE REAL RETAILER URLS (Advanced)
+   $ python manage.py scrape_products --retailer ASOS --urls <url1> <url2>...
+   
+   Requires: Working product URLs from: ASOS, H&M, Uniqlo, Zappos, etc.
+
+4. FIND REAL DATA
    - Retailers with accessible data: ASOS, H&M, Uniqlo, Forever 21
    - Public APIs: Some retailers expose product APIs
    - Open data: Fashion datasets on GitHub

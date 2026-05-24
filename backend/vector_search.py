@@ -1,81 +1,99 @@
 import os
 import faiss
-import pickle
 import numpy as np
 import base64
+import psycopg2
+from psycopg2.extras import RealDictCursor
 from api_app.services.fashion_clip_service import FashionCLIPService
+from PIL import Image
 
 INDEX_FILE = "fashion_index.faiss"
-METADATA_FILE = "metadata.pkl"
 
 class FashionIndexer:
     def __init__(self):
         self.index = None
-        self.metadata = []
         self.clip_service = FashionCLIPService()
+        self.db_params = {
+            "dbname": "fashion_search",
+            "user": "postgres",
+            "password": "admin",
+            "host": "localhost",
+            "port": "5432"
+        }
 
-    def build_index(self, image_folder, product_list):
+    def build_index(self, image_folder):
         embeddings = []
-        valid_metadata = []
 
-        print(f"Encoding {len(product_list)} items...")
+        conn = psycopg2.connect(**self.db_params)
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
 
-        for data in product_list:
-            try:
-                img_path = os.path.join(image_folder, data['image_filename'])
+        try:
+            cursor.execute("UPDATE images SET faiss_index = NULL;")
 
-                if not os.path.exists(img_path):
-                    print(f"{img_path} not found. Skipping.")
-                    continue
+            cursor.execute("SELECT image, label FROM images;")
+            rows = cursor.fetchall()
+            print(f"Encoding {len(rows)} items from the 'images' table...")
 
-                with open(img_path, "rb") as image_file:
-                    base64_string = base64.b64encode(image_file.read()).decode('utf-8')
+            faiss_row_counter = 0
 
-                vector = self.clip_service.get_embedding(base64_string)
+            for row in rows:
+                image_uuid = str(row['image'])
+                label = row['label'] or 'unknown'
 
-                if any(v != 0 for v in vector):
-                    embeddings.append(np.array(vector).astype('float32'))
+                try:
+                    filename = f"{image_uuid}.jpg"
+                    img_path = os.path.join(image_folder, filename)
 
-                    valid_metadata.append({
-                        "id": data['id'],
-                        "url": data['url'],
-                        "brand": data['brand'],
-                        "price": data['price']
-                    })
-                    print(f"Indexed: {data['brand']} - {data['image_filename']}")
-                else:
-                    print(f"Skipping {data['id']}: Model returned zero vector.")
+                    if not os.path.exists(img_path):
+                        if os.path.exists(os.path.join(image_folder, f"{image_uuid}.png")):
+                            img_path = os.path.join(image_folder, f"{image_uuid}.png")
+                        else:
+                            print(f"Warning: Image file not found for UUID {image_uuid}. Skipping.")
+                            continue
 
-            except Exception as e:
-                product_id = data.get('id', 'unknown')
-                print(f"Skipping product {product_id} due to error: {e}")
+                    image = Image.open(img_path).convert("RGB")
+                    vector = self.clip_service.get_embedding(image)
 
-            except Exception as e:
-                product_id = data.get('id', 'unknown')
-                print(f"Skipping product {product_id} due to error: {e}")
+                    if any(v != 0 for v in vector):
+                        embeddings.append(np.array(vector).astype('float32'))
+
+                        cursor.execute(
+                            "UPDATE images SET faiss_index = %s WHERE image = %s;",
+                            (faiss_row_counter, image_uuid)
+                        )
+
+                        print(f"Indexed row {faiss_row_counter}: {label} ({image_uuid[:8]}...)")
+                        faiss_row_counter += 1
+                    else:
+                        print(f"Skipping {image_uuid}: Model returned zero vector.")
+
+                except Exception as e:
+                    print(f"Skipping product {image_uuid} due to error: {e}")
+            conn.commit()
+
+        except Exception as db_err:
+            conn.rollback()
+            print(f"Database transaction failed: {db_err}")
+            return
+        finally:
+            cursor.close()
+            conn.close()
 
         if not embeddings:
             print("Error: No embeddings were generated. Index not built.")
             return
 
-        embeddings_np = np.array(embeddings).astype('float32')
+        embeddings_np = np.stack(embeddings)
         dimension = embeddings_np.shape[1]
 
         self.index = faiss.IndexFlatIP(dimension)
         self.index.add(embeddings_np)
-        self.metadata = valid_metadata
 
-        self.save_index()
-
-    def save_index(self):
         faiss.write_index(self.index, INDEX_FILE)
-        with open(METADATA_FILE, 'wb') as f:
-            pickle.dump(self.metadata, f)
+        print(f"Success. FAISS index saved to {INDEX_FILE}. Index pointers saved to PostgreSQL.")
 
     def load_index(self):
         if os.path.exists(INDEX_FILE):
             self.index = faiss.read_index(INDEX_FILE)
-            with open(METADATA_FILE, 'rb') as f:
-                self.metadata = pickle.load(f)
             return True
         return False

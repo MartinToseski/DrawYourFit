@@ -1,36 +1,52 @@
 import os
-from api_app.services.fashion_clip_service import FashionCLIPService
-from vector_search import FashionIndexer # The class we wrote earlier
+import psycopg2
+from psycopg2.extras import RealDictCursor
+from vector_search import FashionIndexer
 
 def run_indexing():
-    indexer = FashionIndexer()
-
-    IMAGE_FOLDER = "tests/test_images"
-
-    test_products = [
-        {
-            "id": 1,
-            "image_filename": "test_dress.jpg",
-            "url": "https://zara.com/dress",
-            "brand": "Zara",
-            "price": "49.99"
-        },
-        {
-            "id": 2,
-            "image_filename": "tsirt_test.jpeg",
-            "url": "https://hm.com/shirt",
-            "brand": "H&M",
-            "price": "19.99"
-        }
-    ]
+    IMAGE_FOLDER = "images_compressed"
 
     if not os.path.exists(IMAGE_FOLDER):
-        print(f"Error: the folder '{IMAGE_FOLDER}' does not exist.")
+        print(f"Error: The folder '{IMAGE_FOLDER}' does not exist!")
         return
 
-    print("Starting indexing process...")
-    indexer.build_index(IMAGE_FOLDER, test_products)
-    print("Success.")
+    db_params = {
+        "dbname": "fashion_search",
+        "user": "postgres",
+        "password": "admin",
+        "host": "localhost",
+        "port": "5432"
+    }
+
+    print("Connecting to PostgreSQL database...")
+    try:
+        conn = psycopg2.connect(**db_params)
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+
+        cursor.execute("SELECT image, label FROM images;")
+        database_rows = cursor.fetchall()
+
+        print(f"Found {len(database_rows)} rows in the database.")
+
+        if len(database_rows) == 0:
+            print("Error: The 'images' table is empty. Did you run the \\COPY command?")
+            return
+
+    except Exception as e:
+        print(f"Database connection error: {e}")
+        return
+
+    try:
+        print("Starting indexing process...")
+        indexer = FashionIndexer()
+
+        indexer.db_params = db_params
+
+        indexer.build_index(IMAGE_FOLDER)
+
+    finally:
+        cursor.close()
+        conn.close()
 
 if __name__ == "__main__":
     run_indexing()

@@ -1,61 +1,24 @@
-import base64
+import numpy as np
+from PIL import Image
+
+from django.db import connection
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from .services.fashion_clip_service import FashionCLIPService
-from .models import Product
-from .serializers import RunPipelineSerializer, SubmitSerializer, ProductSerializer
+from rest_framework.parsers import MultiPartParser, FormParser
 
+from .models import Product
+from .serializers import SubmitSerializer, ProductSerializer
+from vector_search import FashionIndexer
+from .services.fashion_clip_service import FashionCLIPService
+
+indexer = FashionIndexer()
+indexer.load_index()
 clip_service = FashionCLIPService()
 
-class FashionEmbedView(APIView):
-    def post(self, request):
-        image_base64 = request.data.get('image_base64')
-
-        if not image_base64:
-            return Response({"error": "No image_base64 provided"}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            embedding = clip_service.get_embedding(image_base64)
-
-            # Safety check for zero-vectors on certain hardware
-            if all(v == 0.0 for v in embedding[:10]):
-                return Response({
-                    "warning": "Model produced a zero-vector",
-                    "embedding": embedding
-                }, status=status.HTTP_200_OK)
-
-            return Response({"embedding": embedding}, status=status.HTTP_200_OK)
-        except Exception as e:
-            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-class RunPipelineAPIView(APIView):
-    def post(self, request):
-        serializer = RunPipelineSerializer(data=request.data)
-
-        if not serializer.is_valid():
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-        data = serializer.validated_data
-
-        try:
-            result = run_pipeline(
-                image_base64=data['image_base64'],
-                garment_type=data['garment_type'],
-                garment_subtype=data.get('garment_subtype'),
-                gender=data.get('gender'),
-                size=data.get('size'),
-            )
-
-            return Response(result.model_dump(mode="json"), status=status.HTTP_200_OK)
-
-        except Exception as e:
-            return Response(
-                {"error": str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
-
-
 class SubmitAPIView(APIView):
+    parser_classes = (MultiPartParser, FormParser)
+
     def post(self, request):
         serializer = SubmitSerializer(data=request.data)
 
@@ -63,27 +26,54 @@ class SubmitAPIView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         data = serializer.validated_data
-        image_bytes = data["image"].read()
-        image_base64 = base64.b64encode(image_bytes).decode("utf-8")
 
-        try:
-            result = run_pipeline(
-                image_base64=image_base64,
-                garment_type=data["clothing_type"],
-                gender=data["gender"],
-                size=data["size"],
+        if not indexer.index:
+            return Response(
+                {"error": "FAISS vector matrix index is not loaded on the server."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
-            return Response(result.model_dump(mode="json"), status=status.HTTP_200_OK)
+        try:
+            uploaded_image = Image.open(data["image"]).convert('RGB')
+
+            query_vector = clip_service.get_embedding(uploaded_image)
+            query_vector_np = np.array([query_vector]).astype('float32')
+
+            distances, indices = indexer.index.search(query_vector_np, 10)
+            top_10_faiss_rows = [int(idx) for idx in indices[0]]
+
+            if not top_10_faiss_rows or top_10_faiss_rows[0] == -1:
+                return Response([], status=status.HTTP_200_OK)
+
+            with connection.cursor() as cursor:
+                query = """
+                    SELECT image, label, kids, faiss_index
+                    FROM images
+                    WHERE faiss_index = ANY(%s);
+                """
+                cursor.execute(query, (top_10_faiss_rows,))
+                columns = [col[0] for col in cursor.description]
+                db_rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+            row_to_db_map = {row['faiss_index']: row for row in db_rows}
+            sorted_results = []
+
+            for faiss_idx in top_10_faiss_rows:
+                if faiss_idx in row_to_db_map:
+                    db_item = row_to_db_map[faiss_idx]
+                    sorted_results.append({
+                        "id": str(db_item['image']),
+                        "label": db_item['label'] or "unknown",
+                        "kids": db_item['kids']
+                    })
+
+            return Response(sorted_results, status=status.HTTP_200_OK)
 
         except Exception as e:
             return Response(
-                {"error": str(e)},
+                {"error": f"Local database search retrieval error: {str(e)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
-
-        return Response(status=status.HTTP_200_OK)
-
 
 class ProductListAPIView(APIView):
     def get(self, request):
