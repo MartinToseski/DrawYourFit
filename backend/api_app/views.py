@@ -9,11 +9,18 @@ from rest_framework.parsers import MultiPartParser, FormParser
 
 from .models import Product
 from .serializers import SubmitSerializer, ProductSerializer
-from vector_search import FashionIndexer
 from .services.fashion_clip_service import FashionCLIPService
 
-indexer = FashionIndexer()
-indexer.load_index()
+# Attempt to initialize the FashionIndexer (which requires `faiss`). If the
+# dependency isn't available in the environment, keep `indexer` as `None`
+# so the server can start and return a clear error for requests that need it.
+try:
+    from vector_search import FashionIndexer
+    indexer = FashionIndexer()
+    indexer.load_index()
+except Exception:
+    indexer = None
+
 clip_service = FashionCLIPService()
 
 class SubmitAPIView(APIView):
@@ -27,7 +34,7 @@ class SubmitAPIView(APIView):
 
         data = serializer.validated_data
 
-        if not indexer.index:
+        if not indexer or not getattr(indexer, 'index', None):
             return Response(
                 {"error": "FAISS vector matrix index is not loaded on the server."},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
