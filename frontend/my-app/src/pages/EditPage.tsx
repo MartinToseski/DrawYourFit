@@ -805,22 +805,32 @@ function EditPage() {
 
     setIsSubmitting(true)
     try {
-      // Flatten any interactive overlay images onto the canvas first
-      await compositeImages()
+        // Flatten any interactive overlay images onto the canvas first
+        await compositeImages()
 
-      const dataUrl = canvas.toDataURL('image/png');
-      const response = await fetch(dataUrl);
-      const blob = await response.blob();
-      const formData = new FormData();
-      formData.append('image', blob, 'drawing.png');
-      formData.append('clothing_type', activeTemplate!.name);
-      formData.append('gender', gender || '');
-      formData.append('size', size || '');
+        // Create a JPEG blob. JPEG doesn't support transparency, so draw the
+        // design onto a white background first to preserve expected visuals.
+        const off = document.createElement('canvas')
+        off.width = canvas.width
+        off.height = canvas.height
+        const offCtx = off.getContext('2d')!
+        // white background
+        offCtx.fillStyle = '#ffffff'
+        offCtx.fillRect(0, 0, off.width, off.height)
+        // draw the actual canvas above the white bg
+        offCtx.drawImage(canvas, 0, 0)
 
-      const res = await fetch('/api/submit/', {
-          method: 'POST',
-          body: formData,
-      });
+        const blob: Blob | null = await new Promise(resolve => off.toBlob(resolve, 'image/jpeg', 0.92))
+        if (!blob) throw new Error('Failed to create image')
+
+        const formData = new FormData()
+        // Use .jpg filename so backend and storage treat it as JPEG
+        formData.append('image', blob, 'drawing.jpg')
+        formData.append('clothing_type', activeTemplate!.name)
+        formData.append('gender', gender || '')
+        formData.append('size', size || '')
+
+        const res = await fetch('/api/submit/', { method: 'POST', body: formData })
 
       if (!res.ok) {
         let errMsg = `Server error (${res.status})`
