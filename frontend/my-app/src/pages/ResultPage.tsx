@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
 type Size = 'XS' | 'S' | 'M' | 'L' | 'XL'
 type SortOption = 'likeness-desc' | 'brand-asc' | 'brand-desc' | 'price-asc' | 'price-desc'
 
 type ResultItem = {
-  id: number
+  id: string | number
   name: string
   price: number
   likeness: number
@@ -117,7 +117,39 @@ function ResultPage() {
     return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY
   }, [maxPriceInput])
 
-  const topResults = useMemo(() => allItems.slice(0, MAX_RESULTS), [])
+  const location = useLocation()
+  const [apiItems, setApiItems] = useState<ResultItem[] | null>(null)
+
+  // Map API product -> ResultItem
+  const mapApiProduct = (p: any, likeness = 0): ResultItem => {
+    const availColours = (p.colours || []).map((c: any) => c.name || c)
+    const firstSize = (p.sizes && p.sizes[0] && p.sizes[0].size) || 'M'
+    return {
+      id: p.id,
+      name: p.product_name || p.label || 'Product',
+      price: p.price_amount || 0,
+      likeness,
+      size: firstSize,
+      colour: availColours[0] || 'Unknown',
+      brand: p.brand || 'Unknown',
+      material: p.material || '',
+      availableColours: availColours,
+      imageUrl: p.image_url || p.image || '',
+      itemUrl: p.product_url || p.itemUrl || '#',
+    }
+  }
+
+  const topResults = useMemo(() => {
+    // If navigated from submit, use provided results from location.state
+    const nav = (location.state as any)?.result
+    if (nav && Array.isArray(nav)) {
+      return nav.slice(0, MAX_RESULTS).map((p: any, i: number) => mapApiProduct(p, 100 - i))
+    }
+    if (apiItems) return apiItems.slice(0, MAX_RESULTS)
+
+    // fallback to static mock data while loading
+    return allItems.slice(0, MAX_RESULTS)
+  }, [location, apiItems])
 
   const uniqueValues = useMemo(() => {
     return {
@@ -175,6 +207,26 @@ function ResultPage() {
   useEffect(() => {
     setCurrentPage(1)
   }, [sizeFilter, minPrice, maxPrice, colourFilter, brandFilter, materialFilter, sortOption])
+
+  useEffect(() => {
+    // Fetch products when not navigated from submit
+    const nav = (location.state as any)?.result
+    if (nav && Array.isArray(nav)) return
+
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch('/api/products/?limit=30')
+        if (!res.ok) return
+        const json = await res.json()
+        const items = (json.results || json).map((p: any, i: number) => mapApiProduct(p, 0))
+        if (!cancelled) setApiItems(items)
+      } catch (e) {
+        // ignore — keep mock data
+      }
+    })()
+    return () => { cancelled = true }
+  }, [location])
 
   const totalPages = Math.max(1, Math.ceil(filteredAndSortedResults.length / PAGE_SIZE))
 
