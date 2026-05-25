@@ -7,18 +7,18 @@ from psycopg2.extras import RealDictCursor
 from api_app.services.fashion_clip_service import FashionCLIPService
 from PIL import Image
 
-INDEX_FILE = "fashion_index.faiss"
+INDEX_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fashion_index.faiss")
 
 class FashionIndexer:
     def __init__(self):
         self.index = None
         self.clip_service = FashionCLIPService()
         self.db_params = {
-            "dbname": "fashion_search",
-            "user": "postgres",
-            "password": "admin",
-            "host": "localhost",
-            "port": "5432"
+            "dbname": os.getenv("DB_NAME", "fashion_search"),
+            "user": os.getenv("DB_USER", "postgres"),
+            "password": os.getenv("DB_PASSWORD", "aykhan"),
+            "host": os.getenv("DB_HOST", "localhost"),
+            "port": os.getenv("DB_PORT", "5432"),
         }
 
     def build_index(self, image_folder):
@@ -28,6 +28,7 @@ class FashionIndexer:
         cursor = conn.cursor(cursor_factory=RealDictCursor)
 
         try:
+            cursor.execute("ALTER TABLE images ADD COLUMN IF NOT EXISTS faiss_index INTEGER;")
             cursor.execute("UPDATE images SET faiss_index = NULL;")
 
             cursor.execute("SELECT image, label FROM images;")

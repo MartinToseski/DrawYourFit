@@ -12,6 +12,7 @@ class ColourSerializer(serializers.Serializer):
 
 class ProductSerializer(serializers.Serializer):
     id = serializers.UUIDField()
+    faiss_index = serializers.IntegerField(required=False, allow_null=True)
     brand = serializers.CharField()
     product_name = serializers.CharField()
     garment_type = serializers.CharField()

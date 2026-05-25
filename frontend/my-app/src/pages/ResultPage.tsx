@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { apiUrl } from '../lib/api'
 
 type Size = 'XS' | 'S' | 'M' | 'L' | 'XL'
 type SortOption = 'likeness-desc' | 'brand-asc' | 'brand-desc' | 'price-asc' | 'price-desc'
@@ -209,20 +210,19 @@ function ResultPage() {
   }, [sizeFilter, minPrice, maxPrice, colourFilter, brandFilter, materialFilter, sortOption])
 
   useEffect(() => {
-    // Fetch products when not navigated from submit
+    // Only fetch a fallback list when there are no submit results.
     const nav = (location.state as any)?.result
-    if (nav && Array.isArray(nav)) return
-
+    if (nav && Array.isArray(nav) && nav.length > 0) return
     let cancelled = false
     ;(async () => {
       try {
-        const res = await fetch('/api/products/?limit=30')
+        const res = await fetch(apiUrl('/api/products/?limit=30'))
         if (!res.ok) return
         const json = await res.json()
-        const items = (json.results || json).map((p: any, i: number) => mapApiProduct(p, 0))
+        const items = (json.results || json).map((p: any) => mapApiProduct(p, 0))
         if (!cancelled) setApiItems(items)
       } catch (e) {
-        // ignore — keep mock data
+        // ignore — keep nav or mock data
       }
     })()
     return () => { cancelled = true }

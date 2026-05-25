@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { apiUrl } from '../lib/api'
 
 // ***************************************************
 // TYPES
@@ -7,22 +8,6 @@ import { useNavigate } from 'react-router-dom'
 interface Point {
   x: number
   y: number
-}
-
-interface Stroke {
-  type: 'draw'
-  points: Point[]
-  color: string
-  size: number
-}
-
-interface PasteItem {
-  type: 'image'
-  dataUrl: string
-  x: number
-  y: number
-  w: number
-  h: number
 }
 
 /** Live, interactive pasted image on the overlay layer */
@@ -37,8 +22,6 @@ interface PastedImageObj {
   rotation: number   // degrees
   selected: boolean
 }
-
-type HistoryItem = Stroke | PasteItem
 
 // ***************************************************
 // CONSTANTS
@@ -305,7 +288,6 @@ function EditPage() {
     // Pasted images live as interactive overlay objects until submit
   const [pastedImages, setPastedImages] = useState<PastedImageObj[]>([])
   useEffect(() => { pastedImagesRef.current = pastedImages }, [pastedImages])
-  const overlayRef = useRef<HTMLDivElement>(null)
 
   // Drag/resize/rotate interaction state
   const interactRef = useRef<{
@@ -830,7 +812,7 @@ function EditPage() {
         formData.append('gender', gender || '')
         formData.append('size', size || '')
 
-        const res = await fetch('/api/submit/', { method: 'POST', body: formData })
+        const res = await fetch(apiUrl('/api/submit/'), { method: 'POST', body: formData })
 
       if (!res.ok) {
         let errMsg = `Server error (${res.status})`
@@ -847,8 +829,14 @@ function EditPage() {
       }
 
       const result = await res.json()
-      // Navigate to result page, pass result via location state
-      navigate('/result', { state: { result } })
+
+      // Use submit result (FAISS-ranked products) directly for the UI.
+      // Fall back to submit result only — do not overwrite with a generic
+      // products list which would lose FAISS ordering.
+      const productsForUI: any = result
+
+      // Navigate to result page, pass DB-backed products via location state
+      navigate('/result', { state: { result: productsForUI } })
     } catch (err: any) {
       setToast(err.message || 'Something went wrong. Please try again.')
     } finally {
