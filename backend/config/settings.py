@@ -136,3 +136,6 @@ CORS_ALLOWED_ORIGINS = [
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# Compressed garment images keyed by UUID filename (see vector_search / build_indexes)
+IMAGES_MEDIA_ROOT = BASE_DIR.parent / 'images_compressed'

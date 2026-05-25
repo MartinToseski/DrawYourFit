@@ -1,10 +1,6 @@
 from rest_framework import serializers
 
 
-class SizeSerializer(serializers.Serializer):
-    size = serializers.CharField()
-
-
 class ColourSerializer(serializers.Serializer):
     name = serializers.CharField()
     hex = serializers.CharField(required=False, allow_null=True, allow_blank=True)
@@ -17,7 +13,6 @@ class ProductSerializer(serializers.Serializer):
     product_name = serializers.CharField()
     garment_type = serializers.CharField()
     garment_subtype = serializers.CharField(required=False, allow_null=True)
-    gender = serializers.CharField()
     material = serializers.CharField()
     price_amount = serializers.FloatField()
     price_currency = serializers.CharField()
@@ -26,7 +21,6 @@ class ProductSerializer(serializers.Serializer):
     product_url = serializers.URLField()
     image_url = serializers.URLField()
     created_at = serializers.DateTimeField()
-    sizes = SizeSerializer(many=True)
     colours = ColourSerializer(many=True)
 
 

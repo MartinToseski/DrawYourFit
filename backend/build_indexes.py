@@ -4,7 +4,7 @@ from pathlib import Path
 
 import psycopg2
 from psycopg2.extras import RealDictCursor
-from vector_search import FashionIndexer
+from vector_search import FashionIndexer, sync_faiss_indices_only
 
 INDEX_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fashion_index.faiss")
 
@@ -37,6 +37,11 @@ def run_indexing():
         default=None,
         help="Path to the folder that contains the compressed product images.",
     )
+    parser.add_argument(
+        "--sync-indices",
+        action="store_true",
+        help="Only write faiss_index to PostgreSQL (fast). Requires an existing fashion_index.faiss.",
+    )
     args = parser.parse_args()
 
     IMAGE_FOLDER = _resolve_image_folder(args.image_folder)
@@ -56,7 +61,13 @@ def run_indexing():
         "port": os.getenv("DB_PORT", "5432"),
     }
 
-    print("Connecting to PostgreSQL database...")
+    if args.sync_indices:
+        print("Use sync_faiss_index.py for fast DB sync (no FashionCLIP load).", flush=True)
+        from sync_faiss_index import main as sync_main
+
+        raise SystemExit(sync_main())
+
+    print("Connecting to PostgreSQL database...", flush=True)
     try:
         conn = psycopg2.connect(**db_params)
         cursor = conn.cursor(cursor_factory=RealDictCursor)
@@ -64,7 +75,7 @@ def run_indexing():
         cursor.execute("SELECT image, label FROM images;")
         database_rows = cursor.fetchall()
 
-        print(f"Found {len(database_rows)} rows in the database.")
+        print(f"Found {len(database_rows)} rows in the database.", flush=True)
 
         if len(database_rows) == 0:
             print("Error: The 'images' table is empty. Did you run the \\COPY command?")
@@ -75,11 +86,9 @@ def run_indexing():
         return
 
     try:
-        print("Starting indexing process...")
+        print("Starting indexing process...", flush=True)
         indexer = FashionIndexer()
-
         indexer.db_params = db_params
-
         indexer.build_index(str(IMAGE_FOLDER))
 
         if os.path.exists(INDEX_FILE):

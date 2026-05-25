@@ -255,8 +255,6 @@ function EditPage() {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null)
   const [selectedSubtypeId, setSelectedSubtypeId] = useState<string | null>(null)
 
-  const [gender, setGender] = useState<string>('male')
-  const [size, setSize] = useState<string>('S')
 
   const navigate = useNavigate()
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -809,8 +807,6 @@ function EditPage() {
         // Use .jpg filename so backend and storage treat it as JPEG
         formData.append('image', blob, 'drawing.jpg')
         formData.append('clothing_type', activeTemplate!.name)
-        formData.append('gender', gender || '')
-        formData.append('size', size || '')
 
         const res = await fetch(apiUrl('/api/submit/'), { method: 'POST', body: formData })
 
@@ -1319,51 +1315,6 @@ function EditPage() {
           )}
         </section>
       </div>
-
-      {/* ── Filters ── */}
-      <section className="filters" aria-label="Filters">
-        <div className="filter-group">
-          <span>Gender</span>
-          {['male', 'female', 'unisex'].map(g => (
-            <label key={g}>
-              <input
-                type="radio"
-                name="gender"
-                value={g}
-                checked={gender === g}
-                onChange={() => setGender(g)}
-              />
-              {g.charAt(0).toUpperCase() + g.slice(1)}
-            </label>
-          ))}
-        </div>
-
-        <div className="filter-group">
-          <span>Size <small style={{ color: '#aaa' }}>(optional)</small></span>
-          {['XS', 'S', 'M', 'L', 'XL'].map(s => (
-            <label key={s}>
-              <input
-                type="radio"
-                name="size"
-                value={s}
-                checked={size === s}
-                onChange={() => setSize(s)}
-              />
-              {s}
-            </label>
-          ))}
-          <label>
-            <input
-              type="radio"
-              name="size"
-              value=""
-              checked={size === ''}
-              onChange={() => setSize('')}
-            />
-            Any
-          </label>
-        </div>
-      </section>
 
       {/* ── Page actions ── */}
       <div className="page-actions page-actions-right">

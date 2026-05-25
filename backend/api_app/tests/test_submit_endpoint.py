@@ -4,7 +4,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from api_app.models import Product, Size, Colour
+from api_app.models import Product, Colour
 
 
 class SubmitEndpointFallbackTests(TestCase):
@@ -26,7 +26,6 @@ class SubmitEndpointFallbackTests(TestCase):
             product_url="https://www.zara.com/product/1",
             image_url="https://example.com/image.jpg",
         )
-        Size.objects.create(product=self.product, size="M")
         Colour.objects.create(product=self.product, name="Black", hex="#000000")
 
     def test_submit_endpoint_returns_database_results_when_faiss_is_unavailable(self):

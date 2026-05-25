@@ -1,15 +1,18 @@
+import re
+from pathlib import Path
+
 import numpy as np
 from PIL import Image
 
-from django.db import connection
-from django.db.models import Case, F, IntegerField, Value, When
+from django.conf import settings
+from django.http import FileResponse, Http404
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
 
-from .models import Product
-from .serializers import SubmitSerializer, ProductSerializer
+from .images_repository import fetch_images_by_faiss_indices, fetch_images_ranked
+from .serializers import SubmitSerializer
 from .services.fashion_clip_service import FashionCLIPService
 
 # Attempt to initialize the FashionIndexer (which requires `faiss`). If the
@@ -24,43 +27,59 @@ except Exception:
 
 clip_service = FashionCLIPService()
 
+_UUID_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    re.IGNORECASE,
+)
 
-def _serialize_product(product):
+
+def _image_file_url(request, image_id: str) -> str:
+    return request.build_absolute_uri(f"/api/images/{image_id}/")
+
+
+def _serialize_image(row, request) -> dict:
+    image_id = str(row["image"])
+    label = row.get("label") or ""
+    image_url = _image_file_url(request, image_id)
+
     return {
-        "id": product.id,
-        "faiss_index": product.embedding.faiss_index if hasattr(product, "embedding") and product.embedding else None,
-        "brand": product.brand,
-        "product_name": product.product_name,
-        "garment_type": product.garment_type,
-        "garment_subtype": product.garment_subtype,
-        "gender": product.gender,
-        "material": product.material,
-        "price_amount": product.price_amount,
-        "price_currency": product.price_currency,
-        "sale_amount": product.sale_amount,
-        "retailer": product.retailer,
-        "product_url": product.product_url,
-        "image_url": product.image_url,
-        "created_at": product.created_at,
-        "sizes": [{"size": size.size} for size in product.sizes.all()],
-        "colours": [{"name": colour.name, "hex": colour.hex} for colour in product.colours.all()],
+        "id": image_id,
+        "faiss_index": row.get("faiss_index"),
+        "label": label,
+        "product_name": label,
+        "sender_id": row.get("sender_id"),
+        "kids": row.get("kids"),
+        "brand": "",
+        "material": "",
+        "garment_type": "",
+        "garment_subtype": None,
+        "gender": "",
+        "price_amount": 0,
+        "price_currency": "",
+        "sale_amount": None,
+        "retailer": "",
+        "product_url": "",
+        "image_url": image_url,
+        "image": image_url,
+        "created_at": None,
+        "colours": [],
     }
 
 
-def _database_ranked_products(limit_value):
-    rank_expression = Case(
-        When(embedding__faiss_index__isnull=False, then=F("embedding__faiss_index")),
-        default=Value(2147483647),
-        output_field=IntegerField(),
-    )
+class ImageFileAPIView(APIView):
+    def get(self, request, image_id: str):
+        if not _UUID_RE.match(image_id):
+            raise Http404("Invalid image id")
 
-    return (
-        Product.objects
-        .select_related("embedding")
-        .prefetch_related("sizes", "colours")
-        .annotate(sort_rank=rank_expression)
-        .order_by("sort_rank", "-created_at")[:limit_value]
-    )
+        folder = Path(settings.IMAGES_MEDIA_ROOT)
+        for ext in (".jpg", ".jpeg", ".png"):
+            path = folder / f"{image_id}{ext}"
+            if path.is_file():
+                content_type = "image/png" if ext == ".png" else "image/jpeg"
+                return FileResponse(path.open("rb"), content_type=content_type)
+
+        raise Http404("Image file not found")
+
 
 class SubmitAPIView(APIView):
     parser_classes = (MultiPartParser, FormParser)
@@ -74,42 +93,50 @@ class SubmitAPIView(APIView):
         data = serializer.validated_data
 
         try:
-            if indexer and getattr(indexer, 'index', None):
-                uploaded_image = Image.open(data["image"]).convert('RGB')
+            if indexer and getattr(indexer, "index", None):
+                uploaded_image = Image.open(data["image"]).convert("RGB")
 
                 query_vector = clip_service.get_embedding(uploaded_image)
-                query_vector_np = np.array([query_vector]).astype('float32')
+                query_vector_np = np.array([query_vector]).astype("float32")
 
                 distances, indices = indexer.index.search(query_vector_np, 10)
                 top_10_faiss_rows = [int(idx) for idx in indices[0]]
 
                 if top_10_faiss_rows and top_10_faiss_rows[0] != -1:
-                    products_qs = Product.objects.filter(embedding__faiss_index__in=top_10_faiss_rows).prefetch_related('sizes', 'colours')
-
-                    faiss_to_product = {}
-                    for p in products_qs:
-                        if hasattr(p, 'embedding') and p.embedding and p.embedding.faiss_index is not None:
-                            faiss_to_product[p.embedding.faiss_index] = p
+                    faiss_to_image = fetch_images_by_faiss_indices(top_10_faiss_rows)
 
                     sorted_results = []
                     for faiss_idx in top_10_faiss_rows:
-                        prod = faiss_to_product.get(faiss_idx)
-                        if not prod:
+                        row = faiss_to_image.get(faiss_idx)
+                        if not row:
                             continue
-                        sorted_results.append(_serialize_product(prod))
+                        sorted_results.append(_serialize_image(row, request))
 
                     if sorted_results:
                         return Response(sorted_results, status=status.HTTP_200_OK)
 
-            # Fallback: return database-ranked products even when FAISS is missing
-            fallback_queryset = _database_ranked_products(10)
-            return Response([_serialize_product(product) for product in fallback_queryset], status=status.HTTP_200_OK)
+                    return Response(
+                        {
+                            "error": (
+                                "FAISS returned matches but no image rows could be resolved. "
+                                "Ensure images_compressed files exist, then run: "
+                                "poetry run python build_indexes.py --sync-indices"
+                            )
+                        },
+                        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    )
+
+            return Response(
+                {"error": "FAISS index unavailable or returned no matches."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
         except Exception as e:
             return Response(
                 {"error": f"Local database search retrieval error: {str(e)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
 
 class ProductListAPIView(APIView):
     def get(self, request):
@@ -120,8 +147,7 @@ class ProductListAPIView(APIView):
         except (TypeError, ValueError):
             limit_value = 20
 
-        queryset = _database_ranked_products(limit_value)
-        payload = [_serialize_product(product) for product in queryset]
+        rows = fetch_images_ranked(limit_value)
+        payload = [_serialize_image(row, request) for row in rows]
 
-        serializer = ProductSerializer(payload, many=True)
-        return Response({"count": len(serializer.data), "results": serializer.data}, status=status.HTTP_200_OK)
+        return Response({"count": len(payload), "results": payload}, status=status.HTTP_200_OK)

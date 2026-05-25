@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { apiUrl } from '../lib/api'
 
-type Size = 'XS' | 'S' | 'M' | 'L' | 'XL'
 type SortOption = 'likeness-desc' | 'brand-asc' | 'brand-desc' | 'price-asc' | 'price-desc'
 
 type ResultItem = {
@@ -10,7 +9,6 @@ type ResultItem = {
   name: string
   price: number
   likeness: number
-  size: Size
   colour: string
   brand: string
   material: string
@@ -47,12 +45,10 @@ const sortOptions: Array<{ value: SortOption; label: string }> = [
 
 const allItems: ResultItem[] = Array.from({ length: 34 }, (_, index) => {
   const itemIndex = index + 1
-  const sizes: Size[] = ['XS', 'S', 'M', 'L', 'XL']
   const colours = ['Black', 'White', 'Blue', 'Green', 'Red', 'Beige']
   const brands = ['Zara', 'H&M', 'Mango', 'Reserved', 'Uniqlo']
   const materials = ['Cotton', 'Linen', 'Denim', 'Wool', 'Viscose']
 
-  const size = sizes[index % sizes.length]
   const colour = colours[index % colours.length]
   const brand = brands[index % brands.length]
   const material = materials[index % materials.length]
@@ -62,7 +58,6 @@ const allItems: ResultItem[] = Array.from({ length: 34 }, (_, index) => {
     name: `${brand} Essential ${material} Top ${itemIndex}`,
     price: 24 + (index % 10) * 5,
     likeness: 98 - (index % MAX_RESULTS),
-    size,
     colour,
     brand,
     material,
@@ -91,7 +86,6 @@ const controlStyle = {
 };
 
 function ResultPage() {
-  const [sizeFilter, setSizeFilter] = useState<string>('All')
   const [minPriceInput, setMinPriceInput] = useState<string>('0')
   const [maxPriceInput, setMaxPriceInput] = useState<string>('999')
   const [colourFilter, setColourFilter] = useState<string>('All')
@@ -124,13 +118,11 @@ function ResultPage() {
   // Map API product -> ResultItem
   const mapApiProduct = (p: any, likeness = 0): ResultItem => {
     const availColours = (p.colours || []).map((c: any) => c.name || c)
-    const firstSize = (p.sizes && p.sizes[0] && p.sizes[0].size) || 'M'
     return {
       id: p.id,
       name: p.product_name || p.label || 'Product',
       price: p.price_amount || 0,
       likeness,
-      size: firstSize,
       colour: availColours[0] || 'Unknown',
       brand: p.brand || 'Unknown',
       material: p.material || '',
@@ -154,7 +146,6 @@ function ResultPage() {
 
   const uniqueValues = useMemo(() => {
     return {
-      sizes: [...new Set(topResults.map((item) => item.size))],
       colours: [...new Set(topResults.map((item) => item.colour))],
       brands: [...new Set(topResults.map((item) => item.brand))],
       materials: [...new Set(topResults.map((item) => item.material))],
@@ -163,14 +154,13 @@ function ResultPage() {
 
   const filteredAndSortedResults = useMemo(() => {
     const filtered = topResults.filter((item) => {
-      const matchesSize = sizeFilter === 'All' || item.size === sizeFilter
       const matchesColour = colourFilter === 'All' || item.colour === colourFilter
       const matchesBrand = brandFilter === 'All' || item.brand === brandFilter
       const matchesMaterial = materialFilter === 'All' || item.material === materialFilter
 
       const matchesPrice = item.price >= minPrice && item.price <= maxPrice
 
-      return matchesSize && matchesColour && matchesBrand && matchesMaterial && matchesPrice
+      return matchesColour && matchesBrand && matchesMaterial && matchesPrice
     })
 
     const sorted = [...filtered].sort((a, b) => {
@@ -196,7 +186,6 @@ function ResultPage() {
     return sorted
   }, [
     topResults,
-    sizeFilter,
     minPrice,
     maxPrice,
     colourFilter,
@@ -207,7 +196,7 @@ function ResultPage() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [sizeFilter, minPrice, maxPrice, colourFilter, brandFilter, materialFilter, sortOption])
+  }, [minPrice, maxPrice, colourFilter, brandFilter, materialFilter, sortOption])
 
   useEffect(() => {
     // Only fetch a fallback list when there are no submit results.
@@ -254,26 +243,6 @@ function ResultPage() {
           </div>
 
           <div className="result-controls" aria-label="Filters and sorting controls">
-            <label>
-              Size
-              <select value={sizeFilter}
-              onChange={(event) => setSizeFilter(event.target.value)}
-              style={{
-                  ...controlStyle,
-                  backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: 'right 10px center',
-                  paddingRight: '30px'
-                }}>
-                <option value="All">All</option>
-                {uniqueValues.sizes.map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </label>
-
             <label>
               Min price
               <input
