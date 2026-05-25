@@ -26,7 +26,7 @@ class RunPipelineAPIView(APIView):
                 size=data.get('size'),
             )
 
-            return Response(result.model_dump(mode="json"), status=status.HTTP_200_OK)
+            return Response({"results": result.model_dump(mode="json")}, status=status.HTTP_200_OK)
 
         except Exception as e:
             return Response(
@@ -54,7 +54,7 @@ class SubmitAPIView(APIView):
                 size=data["size"],
             )
 
-            return Response(result.model_dump(mode="json"), status=status.HTTP_200_OK)
+            return Response({"results": result.model_dump(mode="json")}, status=status.HTTP_200_OK)
 
         except Exception as e:
             return Response(
