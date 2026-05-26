@@ -8,12 +8,71 @@ from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
 
 from .models import Product
-from .serializers import SubmitSerializer, ProductSerializer
+from .serializers import SubmitSerializer
 from vector_search import FashionIndexer
 from .services.fashion_clip_service import FashionCLIPService
 
+from collections import defaultdict
+
 indexer = FashionIndexer()
 indexer.load_index()
+
+CATEGORY_MAPPING = {
+    "T-Shirt": [
+        "T-Shirt",
+        "Top",
+        "Undershirt",
+    ],
+
+    "Shirt": [
+        "Shirt",
+        "Polo",
+        "Blouse",
+    ],
+
+    "Long Sleeve": [
+        "Longsleeve",
+        "Outwear",
+        "Blazer",
+    ],
+
+    "Sweater": [
+        "Hoodie",
+    ],
+
+    "Pants": [
+        "Pants",
+        "Shorts",
+    ],
+
+    "Dress": [
+        "Dress",
+    ],
+
+    "Other": [
+        "Skirt",
+        "Hat",
+        "Shoes",
+        "Body",
+        "Other",
+    ],
+
+    "Not Sure": [
+        "Not sure",
+        "Skip",
+    ],
+}
+
+OPTIONAL_OTHER_CATEGORIES = [
+    "Other",
+    "Not sure",
+    "Skip",
+    "Skirt",
+    "Hat",
+    "Shoes",
+    "Body",
+]
+
 clip_service = FashionCLIPService()
 
 class SubmitAPIView(APIView):
@@ -59,7 +118,39 @@ class SubmitAPIView(APIView):
                     FROM images
                     WHERE faiss_index = ANY(%s);
                 """
-                cursor.execute(query, (top_10_faiss_rows,))
+
+                mapped_categories = CATEGORY_MAPPING.get(
+                    data["clothing_type"],
+                    []
+                ).copy()
+
+                if data.get("include_other_categories"):
+                    mapped_categories.extend(
+                        OPTIONAL_OTHER_CATEGORIES
+                    )
+
+                is_kids = (
+                        data.get("audience") == "Child"
+                )
+
+                cursor.execute(
+                    """
+                    SELECT
+                        image,
+                        label,
+                        kids,
+                        faiss_index
+                    FROM images
+                    WHERE faiss_index = ANY(%s)
+                    AND label = ANY(%s)
+                    AND kids = %s
+                    """,
+                    [
+                        top_10_faiss_rows,
+                        mapped_categories,
+                        is_kids,
+                    ]
+                )
                 columns = [col[0] for col in cursor.description]
                 db_rows = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
