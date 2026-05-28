@@ -61,7 +61,7 @@ const templates = [
   },
   {
     id: 'long-sleeve',
-    name: 'Long-sleeve',
+    name: 'Long Sleeve',
     image: '/templates/long-sleeve.png',
     subtypes: [
       { id: 'crew-neck-long-sleeve', name: 'Crew Neck Long-sleeve', image: '/templates/long-sleeve.png', mask: '/masks/crew-neck-long-sleeve-mask.png' },
@@ -272,8 +272,8 @@ function EditPage() {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null)
   const [selectedSubtypeId, setSelectedSubtypeId] = useState<string | null>(null)
 
-  const [gender, setGender] = useState<string>('male')
-  const [size, setSize] = useState<string>('S')
+  const [audience, setAudience] = useState<'Adult' | 'Child'>('Adult')
+  const [includeOtherCategories, setIncludeOtherCategories] = useState(false)
 
   const navigate = useNavigate()
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -803,44 +803,123 @@ function EditPage() {
     const canvas = canvasRef.current
     if (!canvas) return
 
-    setIsSubmitting(true)
     try {
-      // Flatten any interactive overlay images onto the canvas first
+      console.log('1. Starting submit...')
+      setIsSubmitting(true)
+
+      console.log('2. Flattening pasted images...')
       await compositeImages()
 
-      const dataUrl = canvas.toDataURL('image/png');
-      const response = await fetch(dataUrl);
-      const blob = await response.blob();
-      const formData = new FormData();
-      formData.append('image', blob, 'drawing.png');
-      formData.append('clothing_type', activeTemplate!.name);
-      formData.append('gender', gender || '');
-      formData.append('size', size || '');
+      console.log('3. Converting canvas to blob...')
 
-      const res = await fetch('/api/submit/', {
+      const blob: Blob = await new Promise(
+        (resolve, reject) => {
+          canvas.toBlob((b) => {
+            if (b) resolve(b)
+            else reject(
+              new Error(
+                'Failed to convert canvas to blob',
+              ),
+            )
+          }, 'image/png')
+        },
+      )
+
+      console.log('4. Blob created')
+
+      const file = new File(
+        [blob],
+        'sketch.png',
+        {
+          type: 'image/png',
+        },
+      )
+
+      console.log('5. File created:', file)
+
+      const formData = new FormData()
+
+      formData.append('image', file)
+
+      formData.append(
+        'clothing_type',
+        activeTemplate?.name || 'T-Shirt',
+      )
+
+      formData.append('audience', audience)
+
+      formData.append(
+        'include_other_categories',
+        includeOtherCategories ? 'true' : 'false',
+      )
+
+      console.log(
+        '6. Sending request to backend...',
+      )
+
+      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+
+      const res = await fetch(
+        `${API_BASE_URL}/api/submit/`,
+        {
           method: 'POST',
           body: formData,
-      });
+        },
+      )
 
-      if (!res.ok) {
-        let errMsg = `Server error (${res.status})`
-        try {
-          const text = await res.text()
-          if (text) {
-            const err = JSON.parse(text)
-            errMsg = err?.error || err?.message || errMsg
-          }
-        } catch {
-          // non-JSON error body — keep the default message
-        }
-        throw new Error(errMsg)
-      }
+      console.log(
+        '7. Backend response received',
+      )
 
       const result = await res.json()
-      // Navigate to result page, pass result via location state
-      navigate('/result', { state: { result } })
-    } catch (err: any) {
-      setToast(err.message || 'Something went wrong. Please try again.')
+
+      console.log('8. Parsed result:', result)
+
+      if (!res.ok) {
+        throw new Error(
+          result?.error ||
+            `Server error (${res.status})`,
+        )
+      }
+
+      const rect   = canvas.getBoundingClientRect()
+      const scaleX = canvas.width  / (rect.width  || canvas.width)
+      const scaleY = canvas.height / (rect.height || canvas.height)
+      const mc = maskCanvasRef.current
+      const aspect = mc ? mc.width / mc.height : 320 / 340
+      const maxWpx = 320 * scaleX
+      const maxHpx = 340 * scaleY
+      let drawW = maxWpx; let drawH = drawW / aspect
+      if (drawH > maxHpx) { drawH = maxHpx; drawW = drawH * aspect }
+      const drawX = (canvas.width  - drawW) / 2
+      const drawY = (canvas.height - drawH) / 2
+
+      // Crop to just the template region for the preview
+      const cropCanvas = document.createElement('canvas')
+      cropCanvas.width  = Math.round(drawW)
+      cropCanvas.height = Math.round(drawH)
+      cropCanvas.getContext('2d')!.drawImage(
+        canvas,
+        drawX, drawY, drawW, drawH,   // source: template region
+        0, 0, cropCanvas.width, cropCanvas.height  // dest: full crop canvas
+      )
+      const finalSketch = cropCanvas.toDataURL('image/png')
+
+      navigate('/result', {
+        state: {
+          result,
+          finalSketch,
+          subtypeId: selectedSubtypeId,
+        },
+      })
+    } catch (err) {
+      console.error('SUBMIT ERROR:', err)
+
+      if (err instanceof Error) {
+        setToast(err.message)
+      } else {
+        setToast('Unexpected submit error')
+      }
     } finally {
       setIsSubmitting(false)
     }
@@ -1323,46 +1402,54 @@ function EditPage() {
       </div>
 
       {/* ── Filters ── */}
-      <section className="filters" aria-label="Filters">
+      <section
+        className="filters"
+        aria-label="Filters"
+      >
         <div className="filter-group">
-          <span>Gender</span>
-          {['male', 'female', 'unisex'].map(g => (
-            <label key={g}>
-              <input
-                type="radio"
-                name="gender"
-                value={g}
-                checked={gender === g}
-                onChange={() => setGender(g)}
-              />
-              {g.charAt(0).toUpperCase() + g.slice(1)}
-            </label>
-          ))}
-        </div>
+          <span>Category</span>
 
+          {['Adult', 'Child'].map(
+            (type) => (
+              <label key={type}>
+                <input
+                  type="radio"
+                  name="audience"
+                  value={type}
+                  checked={
+                    audience === type
+                  }
+                  onChange={() =>
+                    setAudience(
+                      type as
+                        | 'Adult'
+                        | 'Child',
+                    )
+                  }
+                />
+
+                {type}
+              </label>
+            ),
+          )}
+        </div>
         <div className="filter-group">
-          <span>Size <small style={{ color: '#aaa' }}>(optional)</small></span>
-          {['XS', 'S', 'M', 'L', 'XL'].map(s => (
-            <label key={s}>
-              <input
-                type="radio"
-                name="size"
-                value={s}
-                checked={size === s}
-                onChange={() => setSize(s)}
-              />
-              {s}
-            </label>
-          ))}
+          <span>Additional Categories</span>
+
           <label>
             <input
-              type="radio"
-              name="size"
-              value=""
-              checked={size === ''}
-              onChange={() => setSize('')}
+              type="checkbox"
+              checked={includeOtherCategories}
+              onChange={(e) =>
+                setIncludeOtherCategories(
+                  e.target.checked,
+                )
+              }
             />
-            Any
+
+            Include:
+            Other / Not Sure / Skip /
+            Skirt / Hat / Shoes / Body
           </label>
         </div>
       </section>
