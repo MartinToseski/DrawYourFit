@@ -1,394 +1,213 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useMemo } from 'react'
+import {
+  Navigate,
+  useLocation,
+} from 'react-router-dom'
 
-type Size = 'XS' | 'S' | 'M' | 'L' | 'XL'
-type SortOption = 'likeness-desc' | 'brand-asc' | 'brand-desc' | 'price-asc' | 'price-desc'
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ||
+  'http://localhost:8000'
 
-type ResultItem = {
-  id: number
-  name: string
-  price: number
-  likeness: number
-  size: Size
-  colour: string
-  brand: string
-  material: string
-  availableColours: string[]
-  imageUrl: string
-  itemUrl: string
+type SearchResult = {
+  id: string
+  label: string
+  kids: boolean
+  image_url?: string
+  score?: number
 }
 
-const PAGE_SIZE = 6
-const MAX_RESULTS = 30
+const displayLabels: Record<
+  string,
+  string
+> = {
+  Longsleeve: 'Long Sleeve',
+}
 
-const sortOptions: Array<{ value: SortOption; label: string }> = [
-  {
-    value: 'likeness-desc',
-    label: 'Likeness high to low',
-  },
-  {
-    value: 'brand-asc',
-    label: 'Brand A to Z',
-  },
-  {
-    value: 'brand-desc',
-    label: 'Brand Z to A',
-  },
-  {
-    value: 'price-asc',
-    label: 'Price low to high',
-  },
-  {
-    value: 'price-desc',
-    label: 'Price high to low',
-  },
-]
+const templateImages: Record<
+  string,
+  string
+> = {
+  'crew-neck-tshirt':
+    '/templates/tshirt.png',
 
-const allItems: ResultItem[] = Array.from({ length: 34 }, (_, index) => {
-  const itemIndex = index + 1
-  const sizes: Size[] = ['XS', 'S', 'M', 'L', 'XL']
-  const colours = ['Black', 'White', 'Blue', 'Green', 'Red', 'Beige']
-  const brands = ['Zara', 'H&M', 'Mango', 'Reserved', 'Uniqlo']
-  const materials = ['Cotton', 'Linen', 'Denim', 'Wool', 'Viscose']
+  'v-neck-tshirt':
+    '/templates/v-neck-tshirt.png',
 
-  const size = sizes[index % sizes.length]
-  const colour = colours[index % colours.length]
-  const brand = brands[index % brands.length]
-  const material = materials[index % materials.length]
+  'polo-shirt':
+    '/templates/polo-shirt.png',
 
-  return {
-    id: itemIndex,
-    name: `${brand} Essential ${material} Top ${itemIndex}`,
-    price: 24 + (index % 10) * 5,
-    likeness: 98 - (index % MAX_RESULTS),
-    size,
-    colour,
-    brand,
-    material,
-    availableColours: [
-      colour,
-      colours[(index + 1) % colours.length],
-      colours[(index + 2) % colours.length],
-    ],
-    imageUrl: `https://picsum.photos/seed/drawfit-${itemIndex}/360/420`,
-    itemUrl: `https://example.com/item/${itemIndex}`,
-  }
-})
+  'crew-neck-long-sleeve':
+    '/templates/long-sleeve.png',
 
-const controlStyle = {
-  height: '40px',
-  padding: '8px 12px',
-  backgroundColor: '#ffffff',
-  border: '1px solid #d1d5db',
-  borderRadius: '8px',
-  fontSize: '14px',
-  fontFamily: 'inherit',
-  width: '100%',
-  boxSizing: 'border-box' as const,
-  appearance: 'none' as const,
-  WebkitAppearance: 'none' as const,
-};
+  'v-neck-long-sleeve':
+    '/templates/v-neck-long-sleeve.png',
+
+  'zip-jacket':
+    '/templates/zip-jacket.jpg',
+
+  'crew-neck-sweater':
+    '/templates/sweater.jpg',
+
+  'straight-leg-pants':
+    '/templates/pants.jpg',
+
+  'wide-leg-pants':
+    '/templates/wide-leg-pants.jpg',
+
+  'tapered-pants':
+    '/templates/tapered-pants.jpg',
+
+  'short-sleeve-dress':
+    '/templates/dress.jpg',
+
+  'ruffle-dress':
+    '/templates/ruffle-dress.jpg',
+
+  'halter-maxi-dress':
+    '/templates/halter-maxi-dress.jpg',
+}
 
 function ResultPage() {
-  const [sizeFilter, setSizeFilter] = useState<string>('All')
-  const [minPriceInput, setMinPriceInput] = useState<string>('0')
-  const [maxPriceInput, setMaxPriceInput] = useState<string>('999')
-  const [colourFilter, setColourFilter] = useState<string>('All')
-  const [brandFilter, setBrandFilter] = useState<string>('All')
-  const [materialFilter, setMaterialFilter] = useState<string>('All')
-  const [sortOption, setSortOption] = useState<SortOption>('likeness-desc')
-  const [currentPage, setCurrentPage] = useState(1)
+  const location = useLocation()
 
-  const minPrice = useMemo(() => {
-    if (minPriceInput.trim() === '') {
-      return 0
+  const state = location.state as {
+    result?: SearchResult[]
+    finalSketch?: string
+    subtypeId?: string
+  }
+
+  if (!state?.result) {
+    return <Navigate to="/edit" replace />
+  }
+
+  const templateImage =
+    templateImages[
+      state.subtypeId ||
+        'crew-neck-tshirt'
+    ]
+
+  const results = useMemo(() => {
+    if (Array.isArray(state.result)) {
+      return state.result
     }
 
-    const parsed = Number(minPriceInput)
-    return Number.isFinite(parsed) ? parsed : 0
-  }, [minPriceInput])
-
-  const maxPrice = useMemo(() => {
-    if (maxPriceInput.trim() === '') {
-      return Number.POSITIVE_INFINITY
-    }
-
-    const parsed = Number(maxPriceInput)
-    return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY
-  }, [maxPriceInput])
-
-  const topResults = useMemo(() => allItems.slice(0, MAX_RESULTS), [])
-
-  const uniqueValues = useMemo(() => {
-    return {
-      sizes: [...new Set(topResults.map((item) => item.size))],
-      colours: [...new Set(topResults.map((item) => item.colour))],
-      brands: [...new Set(topResults.map((item) => item.brand))],
-      materials: [...new Set(topResults.map((item) => item.material))],
-    }
-  }, [topResults])
-
-  const filteredAndSortedResults = useMemo(() => {
-    const filtered = topResults.filter((item) => {
-      const matchesSize = sizeFilter === 'All' || item.size === sizeFilter
-      const matchesColour = colourFilter === 'All' || item.colour === colourFilter
-      const matchesBrand = brandFilter === 'All' || item.brand === brandFilter
-      const matchesMaterial = materialFilter === 'All' || item.material === materialFilter
-
-      const matchesPrice = item.price >= minPrice && item.price <= maxPrice
-
-      return matchesSize && matchesColour && matchesBrand && matchesMaterial && matchesPrice
-    })
-
-    const sorted = [...filtered].sort((a, b) => {
-      if (sortOption === 'likeness-desc') {
-        return b.likeness - a.likeness
-      }
-
-      if (sortOption === 'brand-asc') {
-        return a.brand.localeCompare(b.brand)
-      }
-
-      if (sortOption === 'price-asc') {
-        return a.price - b.price
-      }
-
-      if (sortOption === 'price-desc') {
-        return b.price - a.price
-      }
-
-      return b.brand.localeCompare(a.brand)
-    })
-
-    return sorted
-  }, [
-    topResults,
-    sizeFilter,
-    minPrice,
-    maxPrice,
-    colourFilter,
-    brandFilter,
-    materialFilter,
-    sortOption,
-  ])
-
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [sizeFilter, minPrice, maxPrice, colourFilter, brandFilter, materialFilter, sortOption])
-
-  const totalPages = Math.max(1, Math.ceil(filteredAndSortedResults.length / PAGE_SIZE))
-
-  const paginatedResults = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE
-    const end = start + PAGE_SIZE
-    return filteredAndSortedResults.slice(start, end)
-  }, [filteredAndSortedResults, currentPage])
+    return []
+  }, [state.result])
 
   return (
     <main className="page result-page">
-      <section className="result-layout" aria-label="Sketch and recommendation results">
-        <aside className="sketch-panel" aria-label="Your sketch preview">
-          <h3>Your sketch</h3>
-          <div className="sketch-frame" aria-hidden="true">
-            <div className="shirt-outline">Sketch</div>
+      <section className="result-layout">
+        {/* LEFT PANEL */}
+        <aside className="sketch-panel">
+          <h3>Your Design</h3>
+
+          <div
+            className="sketch-frame"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '420px',
+            }}
+          >
+            <div
+              style={{
+                position: 'relative',
+                width: '320px',
+                height: '340px',
+              }}
+            >
+              {/* TEMPLATE */}
+              <img
+                src={templateImage}
+                alt="Template"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'contain',
+                }}
+              />
+
+              {/* SKETCH */}
+              {state.finalSketch && (
+                <img
+                  src={state.finalSketch}
+                  alt="Sketch"
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'contain',
+                  }}
+                />
+              )}
+            </div>
           </div>
         </aside>
 
-        <section className="catalog-panel" aria-label="Recommendation results">
+        {/* RIGHT PANEL */}
+        <section className="catalog-panel">
           <div className="catalog-summary">
             <strong>
-              {filteredAndSortedResults.length} results (maximum {MAX_RESULTS})
+              {results.length} matches
             </strong>
           </div>
 
-          <div className="result-controls" aria-label="Filters and sorting controls">
-            <label>
-              Size
-              <select value={sizeFilter}
-              onChange={(event) => setSizeFilter(event.target.value)}
-              style={{
-                  ...controlStyle,
-                  backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: 'right 10px center',
-                  paddingRight: '30px'
-                }}>
-                <option value="All">All</option>
-                {uniqueValues.sizes.map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              Min price
-              <input
-                type="text"
-                inputMode="numeric"
-                style={controlStyle}
-                value={minPriceInput}
-                onChange={(event) => setMinPriceInput(event.target.value.replace(/[^\d]/g, ''))}
-              />
-            </label>
-
-            <label>
-              Max price
-              <input
-                type="text"
-                inputMode="numeric"
-                style={controlStyle}
-                value={maxPriceInput}
-                onChange={(event) => setMaxPriceInput(event.target.value.replace(/[^\d]/g, ''))}
-              />
-            </label>
-
-            <label>
-              Colour
-              <select value={colourFilter}
-              onChange={(event) => setColourFilter(event.target.value)}
-              style={{
-                  ...controlStyle,
-                  backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: 'right 10px center',
-                  paddingRight: '30px'
-                }}>
-                <option value="All">All</option>
-                {uniqueValues.colours.map((colour) => (
-                  <option key={colour} value={colour}>
-                    {colour}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              Brand
-              <select value={brandFilter}
-              onChange={(event) => setBrandFilter(event.target.value)}
-              style={{
-                  ...controlStyle,
-                  backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: 'right 10px center',
-                  paddingRight: '30px'
-                }}>
-                <option value="All">All</option>
-                {uniqueValues.brands.map((brand) => (
-                  <option key={brand} value={brand}>
-                    {brand}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              Material
-              <select
-                value={materialFilter}
-                onChange={(event) => setMaterialFilter(event.target.value)}
-              style={{
-                  ...controlStyle,
-                  backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: 'right 10px center',
-                  paddingRight: '30px'
-                }}>
-                <option value="All">All</option>
-                {uniqueValues.materials.map((material) => (
-                  <option key={material} value={material}>
-                    {material}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label>
-              Sort
-              <select
-                value={sortOption}
-                onChange={(event) => setSortOption(event.target.value as SortOption)}
-              style={{
-                  ...controlStyle,
-                  backgroundImage: `url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")`,
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: 'right 10px center',
-                  paddingRight: '30px'
-                }}>
-                {sortOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <ul className="result-grid" aria-label="Result items">
-            {paginatedResults.map((item) => (
-              <li key={item.id} className="result-grid-item">
-                <a
-                  className="result-link"
-                  href={item.itemUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Open ${item.name} on source website`}
-                >
-                  <img src={item.imageUrl} alt={item.name} loading="lazy" />
-                  <div className="result-info">
-                    <h4>{item.name}</h4>
-                    <p>Likeness: {item.likeness}%</p>
-                    <p>${item.price}</p>
-                    <p>Available colours: {item.availableColours.join(', ')}</p>
-                  </div>
-                </a>
-              </li>
-            ))}
-          </ul>
-
-          <nav className="pagination" aria-label="Pagination">
-            <button
-              type="button"
-              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-              disabled={currentPage === 1}
-            >
-              Previous
-            </button>
-
-            {Array.from({ length: totalPages }, (_, index) => {
-              const pageNumber = index + 1
+          <ul className="result-grid">
+            {results.map((item) => {
+              const imageUrl =
+                item.image_url ||
+                `${API_BASE_URL}/images_compressed/${item.id}.jpg`
 
               return (
-                <button
-                  key={pageNumber}
-                  type="button"
-                  onClick={() => setCurrentPage(pageNumber)}
-                  className={pageNumber === currentPage ? 'active' : ''}
-                  aria-current={pageNumber === currentPage ? 'page' : undefined}
+                <li
+                  key={item.id}
+                  className="result-grid-item"
                 >
-                  {pageNumber}
-                </button>
+                  <div className="result-link">
+                    <img
+                      src={imageUrl}
+                      alt={item.label}
+                      onError={(e) => {
+                        e.currentTarget.src =
+                          'https://via.placeholder.com/300x400?text=Image+Missing'
+                      }}
+                    />
+
+                    <div className="result-info">
+                      <h4>
+                        {displayLabels[
+                          item.label
+                        ] || item.label}
+                      </h4>
+
+                      <p>
+                        {item.kids
+                          ? 'Child'
+                          : 'Adult'}
+                      </p>
+
+                      {item.score && (
+                        <p>
+                          Similarity:{' '}
+                          {Math.round(
+                            item.score *
+                              100,
+                          )}
+                          %
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </li>
               )
             })}
-
-            <button
-              type="button"
-              onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
-              disabled={currentPage === totalPages}
-            >
-              Next
-            </button>
-          </nav>
+          </ul>
         </section>
       </section>
-
-      <div className="page-actions">
-        <Link to="/edit" className="button button-secondary">
-          Back to edit
-        </Link>
-      </div>
     </main>
   )
 }

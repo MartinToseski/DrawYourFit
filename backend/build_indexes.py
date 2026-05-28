@@ -13,7 +13,7 @@ def run_indexing():
     db_params = {
         "dbname": "fashion_search",
         "user": "postgres",
-        "password": "admin",
+        "password": "drawyourfit",
         "host": "localhost",
         "port": "5432"
     }
