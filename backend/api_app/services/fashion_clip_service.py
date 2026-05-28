@@ -25,7 +25,7 @@ class FashionCLIPService:
 
     def get_embedding(self, image):
         if not isinstance(image, Image.Image):
-          raise ValueError("Expected PIL Image input.")
+            raise ValueError("Expected PIL Image input.")
 
         inputs = self.processor(images=image, return_tensors="pt").to(self.device)
         inputs['pixel_values'] = inputs['pixel_values'].to(torch.float32)
